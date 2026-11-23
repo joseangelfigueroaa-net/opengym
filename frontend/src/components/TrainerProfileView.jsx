@@ -25,7 +25,7 @@ export default function TrainerProfileView({ profile: p }) {
     {p.certifications.length > 0 && <Block title={t('Certifications')}>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
         {p.certifications.map(c => <li key={c} className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
-          <Icon name="medal" style={{ color: 'var(--acc)', flex: 'none', marginTop: 2 }} /><span style={{ overflowWrap: 'anywhere' }}>{c}</span></li>)}
+          <Icon name="medal" style={{ color: 'var(--acc-ink)', flex: 'none', marginTop: 2 }} /><span style={{ overflowWrap: 'anywhere' }}>{c}</span></li>)}
       </ul>
     </Block>}
     {p.methods.length > 0 && <Block title={t('Favourite methodologies')}>

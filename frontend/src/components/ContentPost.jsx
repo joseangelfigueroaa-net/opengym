@@ -22,11 +22,11 @@ export default function ContentPost({ post, trainerId, onDelete, social, myId, r
     <div className="row between" style={{ gap: 8, alignItems: 'flex-start' }}>
       <div style={{ minWidth: 0 }}>
         <h3 style={{ margin: 0, overflowWrap: 'anywhere' }}>{post.title}</h3>
-        <div className="dim" style={{ fontSize: '.72rem', display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+        <div className="dim" style={{ fontSize: '.75rem', display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
           {post.author && <><Icon name={post.author.kind === 'gym' ? 'dumbbell' : 'person'} /><b className="capitalize">{authorLine(post.author)}</b> · </>}
           {fmtDate(post.at.slice(0, 10), true)}</div>
       </div>
-      {onDelete && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red)', flexShrink: 0 }} onClick={onDelete} aria-label={t('Delete post')}><Icon name="trash" /></button>}
+      {onDelete && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red-ink)', flexShrink: 0 }} onClick={onDelete} aria-label={t('Delete post')}><Icon name="trash" /></button>}
     </div>
     {post.body && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '8px 0 0' }}>{post.body}</p>}
     {post.file && post.file.type.startsWith('image/') &&

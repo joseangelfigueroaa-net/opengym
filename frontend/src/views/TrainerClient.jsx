@@ -99,16 +99,16 @@ export default function TrainerClient() {
     <div className="tiles" style={{ marginBottom: 12 }}>
       <div className="tile"><div className="l">{t('Body weight')}</div>
         <div className="v">{wl ? fmtNum(wl.w) : '—'}<small> {wl ? c.unit : ''}</small></div>
-        {w0 && wl && w0 !== wl && <div className="dim" style={{ fontSize: '.72rem' }}>{t('{0} since the start', signed(wl.w - w0.w, c.unit))}</div>}</div>
+        {w0 && wl && w0 !== wl && <div className="dim" style={{ fontSize: '.75rem' }}>{t('{0} since the start', signed(wl.w - w0.w, c.unit))}</div>}</div>
       <div className="tile"><div className="l">{t('Body fat')}</div>
         <div className="v">{fl ? fmtNum(fl.pct) : '—'}<small>{fl ? ' %' : ''}</small></div>
-        {f0 && fl && f0 !== fl && <div className="dim" style={{ fontSize: '.72rem' }}>{t('{0} points', signed(fl.pct - f0.pct))}</div>}</div>
+        {f0 && fl && f0 !== fl && <div className="dim" style={{ fontSize: '.75rem' }}>{t('{0} points', signed(fl.pct - f0.pct))}</div>}</div>
       <div className="tile"><div className="l">{t('Consistency')}</div>
         <div className="v">{c.adherence.pct != null ? c.adherence.pct : '—'}<small>{c.adherence.pct != null ? ' %' : ''}</small></div>
-        <div className="dim" style={{ fontSize: '.72rem' }}>{!c.adherence.plan ? t('No weekly plan') : c.adherence.streak ? t('{0}-week streak', c.adherence.streak) : t('No streak yet')}</div></div>
+        <div className="dim" style={{ fontSize: '.75rem' }}>{!c.adherence.plan ? t('No weekly plan') : c.adherence.streak ? t('{0}-week streak', c.adherence.streak) : t('No streak yet')}</div></div>
       <div className="tile"><div className="l">{t('This week')}</div>
         <div className="v">{c.adherence.thisWeek}<small>{c.adherence.plan ? ' / ' + c.adherence.plan : ''}</small></div>
-        <div className="dim" style={{ fontSize: '.72rem' }}>{t('workouts')}</div></div>
+        <div className="dim" style={{ fontSize: '.75rem' }}>{t('workouts')}</div></div>
     </div>
 
     <div className="cols">
@@ -159,7 +159,7 @@ export default function TrainerClient() {
           <h2 style={{ margin: '0 0 8px' }}>{t('Recent activity')}</h2>
           {c.activity.length ? c.activity.slice(0, 12).map((a, i) => (
             <div key={i} className="row between" style={{ padding: '9px 2px', borderTop: i ? '1px solid var(--sep)' : 'none', gap: 10, alignItems: 'flex-start' }}>
-              <span className="iconbtn" style={{ width: 32, height: 32, fontSize: 15, color: 'var(--acc)' }} aria-hidden="true">
+              <span className="iconbtn" style={{ width: 32, height: 32, fontSize: 15, color: 'var(--acc-ink)' }} aria-hidden="true">
                 <Icon name={a.type === 'workout' ? 'dumbbell' : RECORD_KINDS[a.kind].icon} /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="small" style={{ fontWeight: 600 }}>{a.type === 'workout' ? a.name : t(RECORD_KINDS[a.kind].label)}</div>
@@ -186,11 +186,11 @@ export default function TrainerClient() {
             <div key={r.id} className="row between" style={{ padding: '8px 2px', borderTop: i ? '1px solid var(--sep)' : 'none', gap: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <div className="small" style={{ overflowWrap: 'anywhere' }}><b>{t(RECORD_KINDS[r.kind].label)}</b> · {recordText(r.kind, r.v)}</div>
-                <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(r.d, true)} · {r.role === 'trainer' ? t('by you') : t('by {0}', first)}</div>
+                <div className="dim" style={{ fontSize: '.75rem' }}>{fmtDate(r.d, true)} · {r.role === 'trainer' ? t('by you') : t('by {0}', first)}</div>
                 <Reactions social={social} k={'r:' + r.id} myId={user.id} />
                 {r.kind === 'meal' && <MealComments social={social} recordId={r.id} myId={user.id} canComment />}
               </div>
-              {r.role === 'trainer' && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red)' }} onClick={() => delRec(r)} aria-label={t('Delete record')}><Icon name="trash" /></button>}
+              {r.role === 'trainer' && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red-ink)' }} onClick={() => delRec(r)} aria-label={t('Delete record')}><Icon name="trash" /></button>}
             </div>)) : <div className="empty small">{t('No records yet. Log one with the button above.')}</div>}
         </div>
       </div>
@@ -200,7 +200,7 @@ export default function TrainerClient() {
     {c.routines.length ? <div className="card" style={{ padding: '4px 14px' }}>
       {c.routines.map((r, n) => <div key={r.id} className="row between" style={{ padding: '10px 0', borderTop: n ? '1px solid var(--sep)' : 'none' }}>
         <div><div className="small" style={{ fontWeight: 600 }}>{r.name}</div>
-          <div className="dim" style={{ fontSize: '.72rem' }}>{daysOf(r.id) || t('Not on the weekly plan')}</div></div>
+          <div className="dim" style={{ fontSize: '.75rem' }}>{daysOf(r.id) || t('Not on the weekly plan')}</div></div>
         <span className="small muted">{t('{0} exercises', r.count)}</span>
       </div>)}
     </div> : <div className="empty small">{t('No routines yet.')}</div>}
@@ -209,7 +209,7 @@ export default function TrainerClient() {
     {c.history.length ? <div className="list" style={{ gap: 0 }}>
       {c.history.slice(0, 20).map(w => <div key={w.id} className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
         <div><div className="small" style={{ fontWeight: 600 }}>{w.name}</div>
-          <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {t('{0} sets', setsDone(w))}{w.prs?.length ? ' · ' + w.prs.length + ' PR' : ''}</div>
+          <div className="dim" style={{ fontSize: '.75rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {t('{0} sets', setsDone(w))}{w.prs?.length ? ' · ' + w.prs.length + ' PR' : ''}</div>
           <Reactions social={social} k={'w:' + w.id} myId={user.id} /></div>
         <span className="small muted">{fmtVol(w.vol ?? workoutVolume(w), c.unit)}</span>
       </div>)}

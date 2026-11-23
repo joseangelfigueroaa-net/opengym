@@ -35,7 +35,7 @@ export default function TrainerChat() {
         aria-current={c.id === id ? 'page' : undefined}
         style={{ width: '100%', padding: '11px 0', borderTop: n ? '1px solid var(--sep)' : 'none', background: 'none', textAlign: 'left', color: 'inherit', fontWeight: c.id === id ? 700 : 500 }}>
         <span className="capitalize">{c.name}</span>
-        {c.unread > 0 ? <span className="tag acc nocap">{t('{0} new', c.unread)}</span> : <Icon name="chevronRight" className="dim" />}
+        {c.unread > 0 ? <span className="tag unread nocap">{t('{0} new', c.unread)}</span> : <Icon name="chevronRight" className="dim" />}
       </button>)}
   </div>
 

@@ -1489,4 +1489,7 @@ export default {
   "Delete my account": "Borrar mi cuenta",
   "Deletes your account and all its data for good.": "Borra tu cuenta y todos sus datos para siempre.",
   "Your account was deleted": "Tu cuenta se borró",
+  "{0} of {1} own clients on your {2} plan": "{0} de {1} clientes propios en tu plan {2}",
+  "No workout assigned today": "Hoy no tienes entreno asignado",
+  "New research by topic and every source the app cites": "Investigación nueva por tema y todas las fuentes que cita la app",
 }

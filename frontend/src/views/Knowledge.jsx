@@ -98,7 +98,7 @@ export default function Knowledge() {
       <ul className="small dim" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 5 }}>
         {Object.values(SOURCES).filter(s => !s.url).map(s => <li key={s.title}><i>{s.title}</i> — {s.author}</li>)}
       </ul>
-      <div className="dim" style={{ fontSize: '.72rem', marginTop: 10 }}>{t('The concepts are summaries in our own words; read the books for the full development.')}</div>
+      <div className="dim" style={{ fontSize: '.75rem', marginTop: 10 }}>{t('The concepts are summaries in our own words; read the books for the full development.')}</div>
     </div>
     </>}
   </div>

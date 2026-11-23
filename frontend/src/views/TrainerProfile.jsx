@@ -31,10 +31,15 @@ export default function TrainerProfile() {
     <div className="hdr">
       <div style={{ flex: 1 }}><h1 style={{ margin: 0 }}>{t('My profile')}</h1>
         <div className="sub">{t('What your clients see about you')}</div></div>
-      {/* trainers whose tab bar shows the gym instead of Knowledge reach the science news here too */}
-      <button className="iconbtn" onClick={() => nav('/knowledge?tab=news')} aria-label={t('Science: news and library')}><Icon name="lightbulb" /></button>
       <button className="iconbtn" onClick={() => nav('/settings')} aria-label={t('Settings')}><Icon name="gear" /></button>
     </div>
+
+    {/* trainers whose tab bar shows the gym instead of Knowledge reach the science news here, with words, not a bare icon */}
+    <button className="card row between" style={{ width: '100%', textAlign: 'left', color: 'inherit', gap: 12 }} onClick={() => nav('/knowledge?tab=news')}>
+      <span className="row" style={{ gap: 12, minWidth: 0 }}><Icon name="lightbulb" /><span style={{ minWidth: 0 }}>
+        <span style={{ fontWeight: 600, display: 'block' }}>{t('Science: news and library')}</span>
+        <span className="dim small">{t('New research by topic and every source the app cites')}</span></span></span>
+      <Icon name="chevronRight" className="dim" /></button>
 
     {!profile ? <div className="muted small">{t('Loading…')}</div>
       : edit ? <ProfileForm draft={edit} setDraft={setEdit} busy={busy} onSave={save} onCancel={() => setEdit(null)} />
@@ -70,7 +75,7 @@ function ProfileForm({ draft: d, setDraft, busy, onSave, onCancel }) {
     <div className="small muted" style={{ marginTop: 14 }}>{t('Certifications')}</div>
     {d.certifications.map(c => <div key={c} className="row between small" style={{ padding: '6px 0', borderBottom: '1px solid var(--sep)', gap: 8 }}>
       <span style={{ overflowWrap: 'anywhere' }}>{c}</span>
-      <button type="button" className="iconbtn" style={{ color: 'var(--red)' }} onClick={() => set('certifications', d.certifications.filter(x => x !== c))} aria-label={t('Remove {0}', c)}><Icon name="trash" /></button>
+      <button type="button" className="iconbtn" style={{ color: 'var(--red-ink)' }} onClick={() => set('certifications', d.certifications.filter(x => x !== c))} aria-label={t('Remove {0}', c)}><Icon name="trash" /></button>
     </div>)}
     <div className="row" style={{ gap: 8, marginTop: 8 }}>
       <TextField value={cert} maxLength={120} onChange={e => setCert(e.target.value)} onKeyDown={onEnter(() => addTo('certifications', cert, setCert))}

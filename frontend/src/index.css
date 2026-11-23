@@ -28,7 +28,7 @@
   /* text */
   --label:     #ffffff;
   --label-2:   rgba(235,235,245,.60);
-  --label-3:   rgba(235,235,245,.50);
+  --label-3:   rgba(235,235,245,.55);   /* .50 measured 4.2:1 on --surface-2 */
   --label-4:   rgba(235,235,245,.18);
 
   /* lines */
@@ -47,6 +47,13 @@
   --on-acc:#000000;
   --acc-soft: color-mix(in srgb, var(--acc) 16%, transparent);
   --acc-line: color-mix(in srgb, var(--acc) 38%, transparent);
+  /* ink: the same colours as TEXT. A fill colour is chosen to look right as a fill; as text on a light
+     surface the bright system greens, oranges and yellows fall to 1.5-2.5:1, so text gets its own token */
+  --acc-ink: var(--acc);
+  --green-ink: var(--green);
+  --orange-ink: var(--orange);
+  --yellow-ink: var(--yellow);
+  --red-ink: color-mix(in srgb, var(--red) 80%, #fff);   /* on a red tint, plain red was 4.2:1 */
 
   /* geometry */
   --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:22px; --r-card:14px;
@@ -70,7 +77,7 @@
 
   --label:     #000000;
   --label-2:   rgba(60,60,67,.78);
-  --label-3:   rgba(60,60,67,.62);
+  --label-3:   rgba(60,60,67,.74);   /* .62 measured 3.6:1 on the grey page; .74 is 4.7:1 */
   --label-4:   rgba(60,60,67,.16);
 
   --sep:       rgba(60,60,67,.29);
@@ -81,23 +88,29 @@
   --purple:#af52de; --mint:#00c7be; --brown:#a2845e; --grey:#8e8e93;
   --acc-2:#248a3d;
   --on-acc:#ffffff;
+  /* light ink: dark enough for 4.5:1 on white and on the grey page, for every accent a gym can pick */
+  --acc-ink: color-mix(in srgb, var(--acc) 50%, #000);
+  --green-ink: #1f7a34;
+  --orange-ink: #b25000;
+  --yellow-ink: #8a6d00;
+  --red-ink: #c4161c;
 }
 
-/* accents — Apple's system colours, so a recolour never looks off-system */
+/* accents — Apple's system colours, so a recolour never looks off-system. Text on them is black:
+   white on these reds, pinks, violets and blues measured 3.4-4.1:1, black is 4.6-6:1 */
 :root[data-accent="lime"]  { --acc:var(--green);  --acc-2:#248a3d; --on-acc:#000 }
-:root[data-accent="sky"]   { --acc:var(--blue);   --acc-2:#0060df; --on-acc:#fff }
+:root[data-accent="sky"]   { --acc:var(--blue);   --acc-2:#0060df; --on-acc:#000 }
 :root[data-accent="orange"]{ --acc:var(--orange); --acc-2:#c76b00; --on-acc:#000 }
-:root[data-accent="violet"]{ --acc:var(--purple); --acc-2:#8944ab; --on-acc:#fff }
-:root[data-accent="pink"]  { --acc:var(--pink);   --acc-2:#d70036; --on-acc:#fff }
-:root[data-accent="red"]   { --acc:var(--red);    --acc-2:#d70015; --on-acc:#fff }
+:root[data-accent="violet"]{ --acc:var(--purple); --acc-2:#8944ab; --on-acc:#000 }
+:root[data-accent="pink"]  { --acc:var(--pink);   --acc-2:#d70036; --on-acc:#000 }
+:root[data-accent="red"]   { --acc:var(--red);    --acc-2:#d70015; --on-acc:#000 }
 :root[data-accent="teal"]  { --acc:var(--teal);   --acc-2:#0071a4; --on-acc:#000 }
 :root[data-accent="gold"]  { --acc:var(--yellow); --acc-2:#b25000; --on-acc:#000 }
 /* Label colour on a filled accent button is picked per accent by measured contrast,
-   not by taste. Button text is 17px/600, so the AA bar is 3:1 (large text). White on
-   the light-theme green is 2.22:1 and on teal 2.57:1 — both fail, and green is the
-   DEFAULT accent, so every primary button in light mode was failing. Black scores
-   9.46 / 8.16 there. Blue, purple, pink and red keep white (3.5–4.1:1), which both
-   passes and matches the platform convention. */
+   not by taste. Button text is 17px/600, which is NOT large text in WCAG terms (bold
+   starts at 18.66px), so the bar is 4.5:1. White on the light-theme green is 2.22:1 and
+   on teal 2.57:1; on blue, purple, pink and red it is 3.4-4.1:1 in both themes. Black
+   clears 4.5:1 on every accent, so every accent takes black text. */
 /* a gym's own colours (App.jsx applyPrefs): the logo mark follows its accent */
 :root[data-brand] { --brand-mark: var(--acc); --brand-ink: var(--on-acc) }
 :root[data-theme="light"][data-accent="lime"],
@@ -105,7 +118,7 @@
 :root[data-theme="light"][data-accent="sky"],
 :root[data-theme="light"][data-accent="violet"],
 :root[data-theme="light"][data-accent="pink"],
-:root[data-theme="light"][data-accent="red"]   { --on-acc:#fff }
+:root[data-theme="light"][data-accent="red"]   { --on-acc:#000 }   /* white measured 3.5-4.1:1 here too */
 
 /* ---------------------------------------------------------------- reset -- */
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -125,7 +138,7 @@ body{
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;letter-spacing:inherit}
 input,select,textarea{font:inherit;color:var(--label);letter-spacing:inherit}
 img{max-width:100%}
-a{color:var(--acc);text-decoration:none}
+a{color:var(--acc-ink);text-decoration:none}
 :focus{outline:none}
 :focus-visible{outline:2.5px solid var(--acc);outline-offset:2px;border-radius:6px}
 button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp button,.sld,[role="button"],#tabbar
@@ -172,7 +185,7 @@ button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp butto
 
 .muted{color:var(--label-2)} .dim{color:var(--label-3)}
 .small{font-size:13px;line-height:1.38;letter-spacing:-.001em}
-.accent{color:var(--acc)}
+.accent{color:var(--acc-ink)}
 .capitalize{text-transform:capitalize}
 /* exercise names and body-part/equipment terms arrive lowercase from the dataset,
    so tags and chips capitalise by default. Anything that is a unit or a sentence opts
@@ -227,7 +240,7 @@ body.resting #app{padding-bottom:calc(250px + var(--sab))}
 }
 .iconbtn:active{background:var(--surface-2);transform:scale(.92)}
 .iconbtn::after{content:'';position:absolute;inset:-4px;border-radius:50%}
-.iconbtn.on-ss{background:var(--acc-soft);color:var(--acc)}
+.iconbtn.on-ss{background:var(--acc-soft);color:var(--acc-ink)}
 
 h4.sec{
   font-size:13px;font-weight:400;letter-spacing:-.004em;color:var(--label-2);
@@ -279,8 +292,8 @@ h4.sec{
 .lrow-s{font-size:13px;color:var(--label-2);line-height:1.3}
 .lrow-v{color:var(--label-2);font-size:17px;letter-spacing:-.012em;flex:none}
 .lrow-c{color:var(--label);font-size:15px;flex:none;--icon-stroke:2.4}
-.lrow-k{color:var(--acc);font-size:17px;flex:none;--icon-stroke:2.4}
-.lrow.danger,.lrow.danger .lrow-t{color:var(--red)}
+.lrow-k{color:var(--acc-ink);font-size:17px;flex:none;--icon-stroke:2.4}
+.lrow.danger,.lrow.danger .lrow-t{color:var(--red-ink)}
 /* an (i) before a row's control: painted small and dim so the control stays the loud thing,
    but with a finger-sized target like everything else — the padding is the hit area and the
    vertical negative margin keeps it from making the row taller. The horizontal ones pull the
@@ -302,9 +315,9 @@ h4.sec{
 .btn:active{transform:scale(.975)}
 .btn.primary{background:var(--acc);color:var(--on-acc)}
 .btn.primary:active{background:var(--acc-2)}
-.btn.tinted{background:var(--acc-soft);color:var(--acc)}
-.btn.danger{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
-.btn.ghost,.btn.plain{background:none;color:var(--acc);font-weight:400}
+.btn.tinted{background:var(--acc-soft);color:var(--acc-ink)}
+.btn.danger{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red-ink)}
+.btn.ghost,.btn.plain{background:none;color:var(--acc-ink);font-weight:400}
 .btn.ghost:active,.btn.plain:active{background:var(--surface-2)}
 .btn.sm{padding:8px 14px;width:auto;font-size:15px;border-radius:var(--r-sm);gap:5px}
 .btn.sm .icn{font-size:16px}
@@ -333,7 +346,7 @@ h4.sec{
    fades it as one shape — and it does that for every icon, not just this one. */
 #tabbar button .icn{font-size:25px;--icon-stroke:1.65;color:var(--label)}
 #tabbar button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tabbar button.on{color:var(--acc)}
+#tabbar button.on{color:var(--acc-ink)}
 #tabbar button.on .icn{--icon-stroke:2;color:inherit;opacity:1}
 #tabbar button.start{margin-top:-24px}
 #tabbar button.start .cir{
@@ -343,15 +356,17 @@ h4.sec{
   transition:transform var(--fast) var(--ease);
 }
 #tabbar button.start:active .cir{transform:scale(.93)}
+#tabbar button.start.idle .cir{background:var(--surface-3);color:var(--label-2);box-shadow:none}
+#tabbar button.start.idle span{color:var(--label-3)}
 #tabbar button.start .cir .icn{font-size:26px;--icon-stroke:2;color:inherit;opacity:1}
-#tabbar button.start span{color:var(--acc);font-weight:600}
+#tabbar button.start span{color:var(--acc-ink);font-weight:600}
 /* `.cir` is itself a <span>, so the label rules above and below reach it too and
    outrank the `.cir` block — which is how the running state ended up painting an
    orange play glyph onto an orange disc. Both states restate their own colour.
    The disc is orange in either theme, so its glyph is black, not `--on-acc`. */
 #tabbar button.start .cir{color:var(--on-acc)}
 #tabbar button.start.rec .cir{background:var(--orange);color:#000;box-shadow:0 6px 18px -4px color-mix(in srgb,var(--orange) 55%,transparent)}
-#tabbar button.start.rec span{color:var(--orange)}
+#tabbar button.start.rec span{color:var(--orange-ink)}
 #tabbar button.start.rec .cir::after{
   content:'';position:absolute;inset:0;border-radius:50%;
   border:2px solid var(--orange);animation:ping .9s var(--ease) 2;   /* says "started" twice, then stays as a still ring */
@@ -399,7 +414,7 @@ h4.sec{
   color:var(--label-2);border-radius:6px;padding:3px 7px;font-size:12px;
   font-weight:500;text-transform:capitalize;
 }
-.tag.acc{background:var(--acc-soft);color:var(--acc)}
+.tag.acc{background:var(--acc-soft);color:var(--acc-ink)}
 
 /* ---------------------------------------------------------------- chips -- */
 .chips{
@@ -632,16 +647,16 @@ h4.sec{
 /* why the next target is what it is (issue #17) */
 .progline{
   display:flex;align-items:flex-start;gap:7px;margin:6px 0 2px;
-  font-size:13px;line-height:1.38;color:var(--acc);
+  font-size:13px;line-height:1.38;color:var(--acc-ink);
 }
-.progline.warn{color:var(--yellow)}
+.progline.warn{color:var(--yellow-ink)}
 .progline svg{flex:none;margin-top:2px}
 
 /* start a timed set (issue #16) — sits where you'd otherwise reach for the checkbox */
 .setrow .setgo{
   width:30px;height:30px;border-radius:50%;flex:none;
   display:flex;align-items:center;justify-content:center;
-  background:var(--surface-2);color:var(--acc);font-size:14px;
+  background:var(--surface-2);color:var(--acc-ink);font-size:14px;
   transition:background var(--fast),opacity var(--fast);
 }
 .setrow .setgo:disabled{opacity:.3;cursor:default}
@@ -679,7 +694,7 @@ h4.sec{
 /* work timer (issue #16): the same bar doing the opposite job — outlined and tinted so a
    glance tells "you are holding this" apart from "you are recovering". */
 #timer.working{border:var(--hair) solid var(--acc)}
-#timer.working .t{color:var(--acc)}
+#timer.working .t{color:var(--acc-ink)}
 #timer.working .grow{flex:1;min-width:0}
 #timer.working .lbl{
   font-size:12px;color:var(--label-2);margin-bottom:5px;text-transform:capitalize;
@@ -749,7 +764,7 @@ h4.sec{
 }
 /* the row a working set usually lands on — the anchor the others are read against */
 .efftbl .r.on{background:var(--acc-soft)}
-.efftbl .r.on .n{color:var(--acc)}
+.efftbl .r.on .n{color:var(--acc-ink)}
 .efftbl .r.on .f{color:var(--label)}
 
 /* --- glyph picker (replaces the emoji grid) --- */
@@ -851,11 +866,20 @@ h4.sec{
 .stat-v{font-size:26px;font-weight:600;letter-spacing:-.026em;line-height:1.1}
 .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .mchip{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--surface-2);color:var(--label-2)}
-.mchip.miss{background:color-mix(in srgb,var(--orange) 16%,transparent);color:var(--orange)}
+.mchip.miss{background:color-mix(in srgb,var(--orange) 16%,transparent);color:var(--orange-ink)}
 
 /* --- stat tiles --- */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .tile{background:var(--surface);border-radius:var(--r-card);padding:14px}
+/* a number tile that opens a list carries a chevron; a plain figure doesn't, so the two stop looking alike */
+button.tile{position:relative;padding-right:28px}
+button.tile::after{content:'';position:absolute;right:14px;top:18px;width:7px;height:7px;border-top:2px solid var(--label-3);border-right:2px solid var(--label-3);transform:rotate(45deg)}
+button.tile:active{background:var(--surface-2)}
+/* hit areas of at least 44px for chips and small icon buttons, without changing how they look */
+.chip{position:relative}
+.chip::before,.iconbtn::before{content:'';position:absolute;inset:min(0px, calc((44px - 100%) / -2)) min(0px, calc((44px - 100%) / -2))}
+/* unread messages: a neutral count, so the accent keeps meaning "the action to take" */
+.tag.unread{background:var(--surface-2);color:var(--label)}
 .tile .l{
   color:var(--label-2);font-size:13px;font-weight:400;letter-spacing:-.004em;
   text-transform:none;display:flex;align-items:center;gap:5px;
@@ -867,7 +891,7 @@ h4.sec{
 /* --- PR badge --- */
 .pr{
   display:inline-flex;align-items:center;gap:4px;
-  background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--yellow);
+  background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--yellow-ink);
   border-radius:6px;padding:3px 8px;font-size:12px;font-weight:500;
 }
 .pr .icn{font-size:13px}
@@ -903,7 +927,7 @@ h4.sec{
   font-weight:400;font-size:15px;color:var(--label);transition:background var(--fast);
 }
 .cal-d:active{background:var(--surface-2)}
-.cal-d.has{background:var(--acc-soft);color:var(--acc)}
+.cal-d.has{background:var(--acc-soft);color:var(--acc-ink)}
 .cal-d.today{box-shadow:inset 0 0 0 1.8px var(--acc)}
 .cal-d i{width:5px;height:5px;border-radius:50%;background:transparent}
 .cal-d i.done{background:var(--acc)}
@@ -921,7 +945,7 @@ h4.sec{
 /* --- supersets --- */
 .ss-label{
   font-size:12px;font-weight:600;letter-spacing:-.004em;text-transform:none;
-  color:var(--acc);margin:8px 0 5px 4px;display:flex;align-items:center;gap:5px;
+  color:var(--acc-ink);margin:8px 0 5px 4px;display:flex;align-items:center;gap:5px;
 }
 .ss-label .icn{font-size:13px}
 .item.in-ss{box-shadow:inset 3px 0 0 var(--acc)}
@@ -930,11 +954,11 @@ h4.sec{
   background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--acc-line);
 }
 .ss-hd{
-  font-size:12px;font-weight:600;color:var(--acc);margin-bottom:12px;
+  font-size:12px;font-weight:600;color:var(--acc-ink);margin-bottom:12px;
   text-align:center;display:flex;align-items:center;justify-content:center;gap:5px;
 }
 .ss-ex{position:relative}
-.ss-amp{text-align:center;font-size:15px;font-weight:600;color:var(--acc);margin:14px 0 8px}
+.ss-amp{text-align:center;font-size:15px;font-weight:600;color:var(--acc-ink);margin:14px 0 8px}
 
 /* --- home: today's session row --- */
 .today-row{
@@ -982,12 +1006,12 @@ h4.sec{
 .brand-word{font-family:"Syne",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;line-height:1;color:var(--label)}
 
 /* ------------------------------------------------ Trainnery: trainers & clients -- */
-.tag.ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
-.tag.warn{background:color-mix(in srgb,var(--orange) 16%,transparent);color:var(--orange)}
-.tag.bad{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.tag.ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green-ink)}
+.tag.warn{background:color-mix(in srgb,var(--orange) 16%,transparent);color:var(--orange-ink)}
+.tag.bad{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red-ink)}
 .lbl2{font-size:11px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;color:var(--label-3)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.linkbtn{background:none;color:var(--acc);font:inherit;font-weight:500;padding:0}
+.linkbtn{background:none;color:var(--acc-ink);font:inherit;font-weight:500;padding:0}
 /* unread badge on a tab icon */
 .tab-ic{position:relative;display:inline-flex}
 .tab-ic .badge{position:absolute;top:-5px;right:-10px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
@@ -1022,4 +1046,4 @@ h4.sec{
   .chat-layout{display:grid;grid-template-columns:280px 1fr;gap:14px;align-items:start}
   .chat-inbox{display:block}
 }
-.up{color:var(--green)}
+.up{color:var(--green-ink)}

@@ -96,7 +96,7 @@ function CreatedPlan({ p, S, update, toast, nav, refresh }) {
           <span className="small capitalize" style={{ fontWeight: 500 }}>{exName(e.id)}</span>
           <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{exLine(e, S.unit)}</span>
         </div>
-        {!!e.why && <div className="dim" style={{ fontSize: '.72rem', marginTop: 3, lineHeight: 1.4 }}>{e.why}</div>}
+        {!!e.why && <div className="dim" style={{ fontSize: '.75rem', marginTop: 3, lineHeight: 1.4 }}>{e.why}</div>}
       </div>)}
       <div style={{ marginTop: 10 }}><BodyMap load={loadOfRoutine(r)} body={S.body} /></div>
     </div>)}
@@ -190,7 +190,7 @@ function ChangeSet({ p, S, update, toast, nav }) {
               <span className="tag acc">{vals.after}</span>
             </div>}
             <div className="dim small" style={{ lineHeight: 1.45 }}>{c.why}</div>
-            {stale && <div className="small" style={{ color: 'var(--yellow)', marginTop: 6 }}>
+            {stale && <div className="small" style={{ color: 'var(--yellow-ink)', marginTop: 6 }}>
               {t('Doesn’t match your plan any more — can’t be applied.')}
             </div>}
           </div>

@@ -55,7 +55,7 @@ export default function TrainerCard({ nav }) {
     {latest && <button className="row between" onClick={() => nav('/content')}
       style={{ width: '100%', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sep)', background: 'none', textAlign: 'left', color: 'inherit', gap: 10 }}>
       <span style={{ minWidth: 0 }}>
-        <span className="dim" style={{ fontSize: '.72rem', display: 'block' }}>{t('Latest from your trainer')} · {fmtDate(latest.at.slice(0, 10))}</span>
+        <span className="dim" style={{ fontSize: '.75rem', display: 'block' }}>{t('Latest from your trainer')} · {fmtDate(latest.at.slice(0, 10))}</span>
         <span className="small" style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{latest.title}</span>
       </span>
       <Icon name="chevronRight" className="dim" />

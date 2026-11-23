@@ -88,12 +88,12 @@ export default function TrainerPlanCard({ client, nav }) {
             <span className="small" style={{ width: 86, flexShrink: 0, fontWeight: a.date === today ? 700 : 500 }}>{a.date === today ? t('Today') : fmtDate(a.date, true)}</span>
             <span style={{ minWidth: 0 }}>
               <span className="small" style={{ fontWeight: 600, display: 'block' }}>{a.name}</span>
-              <span className="dim" style={{ fontSize: '.72rem' }}>{t('{0} exercises', a.ex.length)}{a.note ? ' · ' + t('with a note') : ''}</span>
+              <span className="dim" style={{ fontSize: '.75rem' }}>{t('{0} exercises', a.ex.length)}{a.note ? ' · ' + t('with a note') : ''}</span>
             </span>
           </button>
           {state === 'done' && <span className="tag ok nocap">{t('Done')}</span>}
           {state === 'missed' && <span className="tag bad nocap">{t('Missed')}</span>}
-          {!past && <button className="iconbtn" style={{ width: 40, height: 40, fontSize: 15, color: 'var(--red)' }} onClick={() => del(a)} aria-label={t('Remove {0}', a.name)}><Icon name="trash" /></button>}
+          {!past && <button className="iconbtn" style={{ width: 40, height: 40, fontSize: 15, color: 'var(--red-ink)' }} onClick={() => del(a)} aria-label={t('Remove {0}', a.name)}><Icon name="trash" /></button>}
         </div>
       })}
     </div>}

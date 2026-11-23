@@ -82,7 +82,7 @@ export default function ResearchFeed() {
     {err && <div className="empty small">{err}</div>}
     {!d && !err && <div className="empty small">{t('Loading…')}</div>}
     {d && !d.updated && <div className="empty small">{t('The first papers are on their way: the list fills in a few minutes after the server starts.')}</div>}
-    {d?.updated && <div className="dim" style={{ fontSize: '.72rem', marginBottom: 8 }}>
+    {d?.updated && <div className="dim" style={{ fontSize: '.75rem', marginBottom: 8 }}>
       {fresh > 0 ? (fresh === 1 ? t('1 new since your last visit') : t('{0} new since your last visit', fresh)) + ' · ' : ''}
       {t('{0} papers · updated {1}', items.length, fmtDate(d.updated.slice(0, 10), true))}</div>}
     {items.map(it => <Paper key={it.pmid} it={it} isNew={!!seen && it.date > seen} />)}

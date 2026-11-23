@@ -60,9 +60,9 @@ export default function Log() {
       {recordKindsFor(features).map(([k, def]) => (
         <button key={k} className="card log-btn" disabled={!user && k !== 'weight'}
           onClick={() => recordSheet({ kind: k, onSaved: load })}>
-          <span className="iconbtn" aria-hidden="true" style={{ color: 'var(--acc)' }}><Icon name={def.icon} /></span>
+          <span className="iconbtn" aria-hidden="true" style={{ color: 'var(--acc-ink)' }}><Icon name={def.icon} /></span>
           <span style={{ fontWeight: 600 }}>{t(def.label)}</span>
-          {k === 'weight' && lastW && <span className="dim" style={{ fontSize: '.72rem' }}>{fmtNum(lastW.w)} {S.unit} · {fmtDate(lastW.d)}</span>}
+          {k === 'weight' && lastW && <span className="dim" style={{ fontSize: '.75rem' }}>{fmtNum(lastW.w)} {S.unit} · {fmtDate(lastW.d)}</span>}
         </button>
       ))}
     </div>
@@ -110,11 +110,11 @@ export default function Log() {
           {recs.slice(0, 30).map((r, i) => <div key={r.id} className="row between" style={{ padding: '8px 0', borderTop: i ? '1px solid var(--sep)' : 'none', gap: 8 }}>
             <div style={{ minWidth: 0 }}>
               <div className="small" style={{ overflowWrap: 'anywhere' }}><b>{t(RECORD_KINDS[r.kind].label)}</b> · {recordText(r.kind, r.v)}</div>
-              <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(r.d, true)} · {r.role === 'trainer' ? t('by your trainer') : t('by you')}</div>
+              <div className="dim" style={{ fontSize: '.75rem' }}>{fmtDate(r.d, true)} · {r.role === 'trainer' ? t('by your trainer') : t('by you')}</div>
               <Reactions social={social} k={'r:' + r.id} myId={user.id} readOnly />
               {r.kind === 'meal' && <MealComments social={social} recordId={r.id} myId={user.id} />}
             </div>
-            {r.role === 'client' && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red)' }} onClick={() => del(r)} aria-label={t('Delete record')}><Icon name="trash" /></button>}
+            {r.role === 'client' && <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 16, color: 'var(--red-ink)' }} onClick={() => del(r)} aria-label={t('Delete record')}><Icon name="trash" /></button>}
           </div>)}
         </div>
         : <div className="empty small">{t('Nothing logged yet. Tap one of the buttons above.')}</div>}

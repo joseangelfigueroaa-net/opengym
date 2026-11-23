@@ -45,7 +45,7 @@ function MovementCheckSheet({ client, profile, onSaved, close }) {
         {Object.entries(RESULTS).map(([k, label]) => <button key={k} type="button"
           className={'chip nocap' + (r[p.id] === k ? ' on' : '')} aria-pressed={r[p.id] === k} onClick={() => mark(p.id, k)}
           style={r[p.id] === k && k === 'pain' ? { background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' } : undefined}>{label}</button>)}
-        {last && last.d !== today && last.r[p.id] && <span className="dim" style={{ fontSize: '.72rem', alignSelf: 'center' }}>{t('before')}: {RESULTS[last.r[p.id]]}</span>}
+        {last && last.d !== today && last.r[p.id] && <span className="dim" style={{ fontSize: '.75rem', alignSelf: 'center' }}>{t('before')}: {RESULTS[last.r[p.id]]}</span>}
       </div>
     </div>)}
 
@@ -58,7 +58,7 @@ function MovementCheckSheet({ client, profile, onSaved, close }) {
     </div>}
     {read.limited.length > 0 && <div className="dim small" style={{ marginTop: 10 }}>
       {t('Limited without pain: {0}. That is what mobility work is for: add the joint warm-up to their sessions or use the “Mobility and joint control” model.', read.limited.map(p => p.name.toLowerCase()).join(', '))}</div>}
-    <p className="dim" style={{ fontSize: '.72rem', margin: '12px 0 0' }}>
+    <p className="dim" style={{ fontSize: '.75rem', margin: '12px 0 0' }}>
       {t('A screen, not a diagnosis. Inspired by the logic of the SFMA (Cook and Kiesel): what hurts is referred, what is limited is trained.')}</p>
     <div style={{ height: 12 }} />
     <Button variant="primary" onClick={save} disabled={busy}>{busy ? t('Saving…') : t('Save check')}</Button>

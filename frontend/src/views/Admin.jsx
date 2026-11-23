@@ -80,7 +80,7 @@ function UserDetail({ id, onChanged, close }) {
       {u.demo && <span className="tag">demo</span>}
       {u.trainer && <span className="tag acc">entrenador · {u.trainer}</span>}
       {u.gymRole && <span className="tag acc">gimnasio · {u.gymRole.name} · {{ owner: 'dueño', trainer: 'staff', member: 'socio' }[u.gymRole.role]}</span>}
-      {u.disabled && <span className="tag" style={{ color: 'var(--red)' }}>desactivado</span>}
+      {u.disabled && <span className="tag" style={{ color: 'var(--red-ink)' }}>desactivado</span>}
       {u.invitedBy && <span className="tag">invitación {u.invitedBy}</span>}
       <span className="tag">alta {u.created ? fmtDate(u.created.slice(0, 10)) : '—'}</span>
     </div>
@@ -131,7 +131,7 @@ function UserDetail({ id, onChanged, close }) {
     {d.workouts.length ? <div className="list" style={{ gap: 0 }}>
       {d.workouts.slice(0, 60).map(w => <div key={w.id} className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
         <div><div className="small" style={{ fontWeight: 600 }}>{w.name}</div>
-          <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {setsDone(w)} series{w.prs?.length ? ' · ' + w.prs.length + ' PR' : ''}</div></div>
+          <div className="dim" style={{ fontSize: '.75rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {setsDone(w)} series{w.prs?.length ? ' · ' + w.prs.length + ' PR' : ''}</div></div>
         <span className="small muted">{fmtVol(w.vol ?? workoutVolume(w), d.unit)}</span>
       </div>)}
     </div> : <div className="empty small">Sin entrenos registrados.</div>}
@@ -154,7 +154,7 @@ function InvitesCard({ invites, reload }) {
     {open.map(i => <div key={i.code} className="row between" style={{ padding: '7px 2px', borderBottom: '1px solid var(--sep)' }}>
       <span style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontWeight: 500, letterSpacing: '.06em' }}
         onClick={() => { navigator.clipboard?.writeText(i.code).catch(() => {}); toast('Copiado ' + i.code) }}>{i.code}</span>
-      <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={() => revoke(i.code)} aria-label="Revocar"><Icon name="trash" /></button>
+      <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red-ink)' }} onClick={() => revoke(i.code)} aria-label="Revocar"><Icon name="trash" /></button>
     </div>)}
     {used.map(i => <div key={i.code} className="row between dim" style={{ padding: '7px 2px', fontSize: '.8rem' }}>
       <span style={{ fontFamily: 'monospace' }}>{i.code}</span><span>→ {i.usedByName || 'usado'}</span>
@@ -193,16 +193,16 @@ export default function Admin() {
 
     <div className="tiles" style={{ marginBottom: 12 }}>
       <div className="tile"><div className="l">Usuarios</div><div className="v">{users ? users.length : '—'}</div></div>
-      <div className="tile"><div className="l">Entrenando ahora</div><div className="v" style={{ color: liveUsers.length ? 'var(--acc)' : undefined }}>{users ? liveUsers.length : '—'}</div></div>
+      <div className="tile"><div className="l">Entrenando ahora</div><div className="v" style={{ color: liveUsers.length ? 'var(--acc-ink)' : undefined }}>{users ? liveUsers.length : '—'}</div></div>
       <div className="tile"><div className="l">Activos 7 d</div><div className="v">{users ? activeCount : '—'}</div></div>
       <div className="tile"><div className="l">Desactivados</div><div className="v">{users ? disabledCount : '—'}</div></div>
     </div>
 
     {liveUsers.length > 0 && <div className="card" style={{ borderColor: 'var(--acc)' }}>
-      <h2 className="row" style={{ margin: '0 0 8px', gap: 6 }}><Icon name="dot" style={{ fontSize: 10, color: 'var(--green)' }} />Entrenando ahora</h2>
+      <h2 className="row" style={{ margin: '0 0 8px', gap: 6 }}><Icon name="dot" style={{ fontSize: 10, color: 'var(--green-ink)' }} />Entrenando ahora</h2>
       {liveUsers.map(u => <div key={u.id} className="row between" style={{ padding: '8px 2px', borderBottom: '1px solid var(--sep)' }} onClick={() => openUser(u.id)}>
         <div><div className="small" style={{ fontWeight: 600 }}>{u.name}</div>
-          <div className="dim" style={{ fontSize: '.72rem' }}>{u.live.name} · ejercicio {u.live.exIdx}/{u.live.exTotal} · {u.live.setsDone}/{u.live.setsTotal} series</div></div>
+          <div className="dim" style={{ fontSize: '.75rem' }}>{u.live.name} · ejercicio {u.live.exIdx}/{u.live.exTotal} · {u.live.setsDone}/{u.live.setsTotal} series</div></div>
         <span className="tag acc">{dur(Date.now() - u.live.startedAt)}</span>
       </div>)}
     </div>}
@@ -214,7 +214,7 @@ export default function Admin() {
     <h4 className="sec">Usuarios</h4>
     <div className="list">
       {(users || []).map(u => <div key={u.id} className="item" onClick={() => openUser(u.id)} style={u.disabled ? { opacity: .55 } : null}>
-        <div className="grow"><div className="tt">{u.live && <Icon name="dot" style={{ fontSize: 9, color: 'var(--green)', display: 'inline-block', marginRight: 5 }} />}{u.name} {u.admin && <span className="tag acc" style={{ marginLeft: 4 }}>admin</span>}{u.demo && <span className="tag" style={{ marginLeft: 4 }}>demo</span>}{u.disabled && <span className="tag" style={{ marginLeft: 4, color: 'var(--red)' }}>inactivo</span>}</div>
+        <div className="grow"><div className="tt">{u.live && <Icon name="dot" style={{ fontSize: 9, color: 'var(--green-ink)', display: 'inline-block', marginRight: 5 }} />}{u.name} {u.admin && <span className="tag acc" style={{ marginLeft: 4 }}>admin</span>}{u.demo && <span className="tag" style={{ marginLeft: 4 }}>demo</span>}{u.disabled && <span className="tag" style={{ marginLeft: 4, color: 'var(--red-ink)' }}>inactivo</span>}</div>
           <div className="ss">{u.live ? 'entrenando ahora · ' + u.live.name : u.workouts + ' entrenos' + (u.lastWorkout ? ' · último ' + fmtDate(u.lastWorkout) : '') + ' · sincronizado ' + rel(u.lastSync)}</div></div>
         {u.hasPush && <Icon name="bell" title="Notificaciones activadas" style={{ fontSize: 15, color: 'var(--label-3)' }} />}<Icon name="chevronRight" className="chev" />
       </div>)}

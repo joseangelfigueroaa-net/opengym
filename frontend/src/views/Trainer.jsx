@@ -62,7 +62,7 @@ export default function Trainer() {
     <div className="hdr">
       <LogoMark size={34} />
       <div style={{ flex: 1, marginLeft: 10 }}><h1 style={{ margin: 0 }}>{t('Your clients')}</h1>
-        <div className="sub">{d ? t('{0} of {1} seats · {2} plan', d.seats.clients + d.seats.open, d.seats.limit, PLAN[d.seats.plan]) + (d.gym ? ' · ' + t('{0} from {1}', d.seats.gym, d.gym.name) : '') : t('Loading…')}</div></div>
+        <div className="sub">{d ? (d.gym ? t('{0} from {1}', d.seats.gym, d.gym.name) + ' · ' : '') + t('{0} of {1} own clients on your {2} plan', d.seats.clients + d.seats.open, d.seats.limit, PLAN[d.seats.plan]) : t('Loading…')}</div></div>
       <div className="row" style={{ gap: 8 }}>
       </div>
     </div>
@@ -70,8 +70,8 @@ export default function Trainer() {
     {d && clients.length > 0 && <div className="tiles" style={{ marginBottom: 12 }}>
       <div className="tile"><div className="l">{t('Clients')}</div><div className="v">{clients.length}</div></div>
       <div className="tile"><div className="l">{t('On track')}</div><div className="v">{count('ok')}</div></div>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('look')}><div className="l">{t('Need a look')}</div><div className="v" style={{ color: count('inactive') + count('stalled') ? 'var(--orange)' : undefined }}>{count('inactive') + count('stalled')}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('unread')}><div className="l">{t('Unread messages')}</div><div className="v" style={{ color: unread ? 'var(--acc)' : undefined }}>{unread}</div></button>
+      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('look')}><div className="l">{t('Need a look')}</div><div className="v" style={{ color: count('inactive') + count('stalled') ? 'var(--orange-ink)' : undefined }}>{count('inactive') + count('stalled')}</div></button>
+      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('unread')}><div className="l">{t('Unread messages')}</div><div className="v" style={{ color: unread ? 'var(--acc-ink)' : undefined }}>{unread}</div></button>
     </div>}
 
     <div className="cols">
@@ -96,7 +96,7 @@ export default function Trainer() {
                   </div></div>
                 <div className="row" style={{ gap: 8, flexShrink: 0 }}>
                   {mixed && c.gym && <span className="tag nocap">{t('Gym')}</span>}
-                  {c.unread > 0 && <span className="tag acc nocap" aria-label={t('{0} unread messages', c.unread)}><Icon name="chat" /> {c.unread}</span>}
+                  {c.unread > 0 && <span className="tag unread nocap" aria-label={t('{0} unread messages', c.unread)}><Icon name="chat" /> {c.unread}</span>}
                   {c.status?.code !== 'ok' && <span className={'tag nocap ' + st.cls}>{st.text}</span>}
                   <Icon name="chevronRight" className="dim" />
                 </div>
@@ -121,11 +121,11 @@ export default function Trainer() {
           </div>
           {d?.invites.map(i => <div key={i.token} className="row between" style={{ padding: '9px 2px', borderTop: '1px solid var(--sep)', marginTop: 8 }}>
             <div><div className="small" style={{ fontWeight: 600 }}>{i.forGym ? t('Gym client, waiting') : t('Waiting to be accepted')}</div>
-              <div className="dim" style={{ fontSize: '.72rem' }}>{t('Created {0}', fmtDate(i.created.slice(0, 10)))}</div></div>
+              <div className="dim" style={{ fontSize: '.75rem' }}>{t('Created {0}', fmtDate(i.created.slice(0, 10)))}</div></div>
             <div className="row" style={{ gap: 6 }}>
               {/* 44px: these sit side by side on a phone, the one place a mis-tap cancels a link */}
               <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 17 }} onClick={() => reshare(i.token)} aria-label={t('Share again')}><Icon name="link" /></button>
-              <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 17, color: 'var(--red)' }} onClick={() => revoke(i.token)} aria-label={t('Cancel invite')}><Icon name="trash" /></button>
+              <button className="iconbtn" style={{ width: 44, height: 44, fontSize: 17, color: 'var(--red-ink)' }} onClick={() => revoke(i.token)} aria-label={t('Cancel invite')}><Icon name="trash" /></button>
             </div>
           </div>)}
         </div>

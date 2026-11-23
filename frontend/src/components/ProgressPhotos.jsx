@@ -69,7 +69,7 @@ export default function ProgressPhotos({ owner, canUpload = false, canDelete = f
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         {[oldest, newest].map((p, i) => <figure key={p.id} style={{ margin: 0 }}>
           <img src={photoUrl(owner, p.id)} alt={fmtDate(p.d, true)} loading="lazy" style={{ width: '100%', borderRadius: 12, background: 'var(--surface-2)', display: 'block' }} />
-          <figcaption className="dim" style={{ fontSize: '.72rem', marginTop: 4 }}>{i ? t('Latest') : t('First')} · {fmtDate(p.d, true)}</figcaption>
+          <figcaption className="dim" style={{ fontSize: '.75rem', marginTop: 4 }}>{i ? t('Latest') : t('First')} · {fmtDate(p.d, true)}</figcaption>
         </figure>)}
       </div>
     </div>}
@@ -77,8 +77,8 @@ export default function ProgressPhotos({ owner, canUpload = false, canDelete = f
     {photos.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
       {photos.map(p => <figure key={p.id} style={{ margin: 0, position: 'relative' }}>
         <img src={photoUrl(owner, p.id)} alt={p.note || fmtDate(p.d, true)} loading="lazy" style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 10, background: 'var(--surface-2)', display: 'block' }} />
-        <figcaption className="dim" style={{ fontSize: '.7rem', marginTop: 4, overflowWrap: 'anywhere' }}>{fmtDate(p.d, true)}{p.note ? ' · ' + p.note : ''}</figcaption>
-        {canDelete && <button type="button" className="iconbtn" style={{ position: 'absolute', top: 4, right: 4, width: 40, height: 40, color: 'var(--red)', background: 'var(--surface)' }}
+        <figcaption className="dim" style={{ fontSize: '.75rem', marginTop: 4, overflowWrap: 'anywhere' }}>{fmtDate(p.d, true)}{p.note ? ' · ' + p.note : ''}</figcaption>
+        {canDelete && <button type="button" className="iconbtn" style={{ position: 'absolute', top: 4, right: 4, width: 40, height: 40, color: 'var(--red-ink)', background: 'var(--surface)' }}
           onClick={() => remove(p.id)} aria-label={t('Delete photo')}><Icon name="trash" /></button>}
       </figure>)}
     </div>}

@@ -101,7 +101,7 @@ function TrainerSheet({ x, d, close, apply, onRemove, navTo }) {
     <h4 className="sec">{t('Permissions')}</h4>
     {isOwner ? <div className="dim small">{t('You own the gym: you can do everything.')}</div>
       : <PermList kind="trainer" perms={perms} onChange={p => { setPerms(p); apply(post('/api/gym/perms', { kind: 'trainer', id: x.id, perms: p })) }} />}
-    <Button variant="ghost" style={{ marginTop: 14, color: 'var(--red)' }} onClick={() => { close(); onRemove(x) }}>{t('Remove from the gym')}</Button>
+    <Button variant="ghost" style={{ marginTop: 14, color: 'var(--red-ink)' }} onClick={() => { close(); onRemove(x) }}>{t('Remove from the gym')}</Button>
   </>
 }
 
@@ -147,9 +147,9 @@ function RetentionSheet({ d, toast }) {
     <h3 className="capitalize">{t('Retention · {0}', monthName)}</h3>
     <div className="tiles" style={{ margin: '8px 0 12px' }}>
       <div className="tile"><div className="l">{t('Started slipping away')}</div><div className="v">{r.flagged}</div></div>
-      <div className="tile"><div className="l">{t('Recovered')}</div><div className="v" style={{ color: r.recovered.length ? 'var(--green)' : undefined }}>{r.recovered.length}</div></div>
+      <div className="tile"><div className="l">{t('Recovered')}</div><div className="v" style={{ color: r.recovered.length ? 'var(--green-ink)' : undefined }}>{r.recovered.length}</div></div>
       <div className="tile"><div className="l">{t('Lost')}</div><div className="v">{r.lost}</div></div>
-      <div className="tile"><div className="l">{t('Still slipping away')}</div><div className="v" style={{ color: r.open ? 'var(--orange)' : undefined }}>{r.open}</div></div>
+      <div className="tile"><div className="l">{t('Still slipping away')}</div><div className="v" style={{ color: r.open ? 'var(--orange-ink)' : undefined }}>{r.open}</div></div>
     </div>
     <div className="small muted" style={{ marginBottom: 8 }}>{t('A member slips away when they show no activity (workouts, records or visits) for longer than their usual rhythm. They count as recovered if they come back within 30 days.')}</div>
     <h4 className="sec">{t('Recovered this month')}</h4>
@@ -309,10 +309,10 @@ export default function Gym() {
     <div className="tiles" style={{ marginBottom: 12 }}>
       <div className="tile"><div className="l">{t('Members')}</div><div className="v">{d.members.length}</div></div>
       <div className="tile"><div className="l">{t('Trainers')}</div><div className="v">{d.trainers.length}</div></div>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('unassigned')}><div className="l">{t('No trainer')}</div><div className="v" style={{ color: unassigned.length ? 'var(--orange)' : undefined }}>{unassigned.length}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('attention')}><div className="l">{t('Need a look')}</div><div className="v" style={{ color: attention.length ? 'var(--orange)' : undefined }}>{attention.length}</div></button>
+      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('unassigned')}><div className="l">{t('No trainer')}</div><div className="v" style={{ color: unassigned.length ? 'var(--orange-ink)' : undefined }}>{unassigned.length}</div></button>
+      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('attention')}><div className="l">{t('Need a look')}</div><div className="v" style={{ color: attention.length ? 'var(--orange-ink)' : undefined }}>{attention.length}</div></button>
       <button className="tile" style={{ textAlign: 'left' }} onClick={openReception}><div className="l">{t('At the gym today')}</div><div className="v">{d.today?.present || 0}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={openRetention}><div className="l">{t('Recovered this month')}</div><div className="v" style={{ color: d.retention?.recovered.length ? 'var(--green)' : undefined }}>{d.retention?.recovered.length || 0}</div></button>
+      <button className="tile" style={{ textAlign: 'left' }} onClick={openRetention}><div className="l">{t('Recovered this month')}</div><div className="v" style={{ color: d.retention?.recovered.length ? 'var(--green-ink)' : undefined }}>{d.retention?.recovered.length || 0}</div></button>
     </div>
 
     {canAssign && unassigned.length > 0 && d.trainers.length > 0 && <div className="card row between" style={{ gap: 12, marginBottom: 12, borderColor: 'var(--acc)' }}>
@@ -337,11 +337,11 @@ export default function Gym() {
                 style={{ width: '100%', padding: '11px 0', borderTop: n ? '1px solid var(--sep)' : 'none', background: 'none', textAlign: 'left', color: 'inherit', gap: 10 }}>
                 <div style={{ minWidth: 0, flex: '1 1 40%' }}><div className="pname capitalize" dir="auto">{m.name}</div>
                   <div className="dim" style={{ fontSize: '.75rem' }}>
-                    {m.trainerName ? t('Trainer: {0}', m.trainerName) : m.outside ? t('Outside trainer') : <span style={{ color: 'var(--orange)' }}>{t('No trainer')}</span>}
+                    {m.trainerName ? t('Trainer: {0}', m.trainerName) : m.outside ? t('Outside trainer') : <span style={{ color: 'var(--orange-ink)' }}>{t('No trainer')}</span>}
                     {' · ' + shiftLabel(m.shift)}
                   </div></div>
                 <div className="row" style={{ gap: 6, flex: '0 1 auto', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
-                  {m.unread > 0 && <span className="tag acc nocap" aria-label={t('{0} unread messages', m.unread)}><Icon name="chat" /> {m.unread}</span>}
+                  {m.unread > 0 && <span className="tag unread nocap" aria-label={t('{0} unread messages', m.unread)}><Icon name="chat" /> {m.unread}</span>}
                   {issue && <span className={'tag nocap ' + issue[0]}>{issue[1]}</span>}
                 </div>
                 <Icon name="chevronRight" className="dim" style={{ flexShrink: 0 }} />
@@ -359,7 +359,7 @@ export default function Gym() {
             <div className="row between" style={{ gap: 8 }}>
               <div style={{ minWidth: 0 }}><div className="pname capitalize" dir="auto">{x.name}</div>
                 <div className="dim" style={{ fontSize: '.75rem' }}>{t('{0} of {1} gym members', x.clients, x.limit)} · {shiftLabel(x.shift)}</div>
-                <div className="dim" style={{ fontSize: '.72rem' }}>{x.id === user.id && isOwner ? t('Owner') : permText('trainer', x.perms || [])}</div></div>
+                <div className="dim" style={{ fontSize: '.75rem' }}>{x.id === user.id && isOwner ? t('Owner') : permText('trainer', x.perms || [])}</div></div>
               {isOwner && <Icon name="chevronRight" className="dim" />}
             </div>
             <LoadBar n={x.clients} of={x.limit} />
@@ -380,11 +380,11 @@ export default function Gym() {
           <div className="dim small" style={{ marginTop: 8 }}>{t('Choose what they may do before you send the link.')}</div>
           {d.invites.map(i => <div key={i.token} className="row between" style={{ padding: '9px 2px', borderTop: '1px solid var(--sep)', marginTop: 8, gap: 8 }}>
             <div style={{ minWidth: 0 }}><div className="small" style={{ fontWeight: 600 }}>{i.kind === 'trainer' ? t('Trainer invite waiting') : t('Member link')}</div>
-              <div className="dim" style={{ fontSize: '.72rem' }}>{permText(i.kind, i.perms || [])}{i.trainerId && trainerName(i.trainerId) ? ' · ' + t('Goes to {0}', trainerName(i.trainerId)) : ''}</div>
-              <div className="dim" style={{ fontSize: '.72rem' }}>{t('Valid until {0}', fmtDate(i.expires.slice(0, 10)))}</div></div>
+              <div className="dim" style={{ fontSize: '.75rem' }}>{permText(i.kind, i.perms || [])}{i.trainerId && trainerName(i.trainerId) ? ' · ' + t('Goes to {0}', trainerName(i.trainerId)) : ''}</div>
+              <div className="dim" style={{ fontSize: '.75rem' }}>{t('Valid until {0}', fmtDate(i.expires.slice(0, 10)))}</div></div>
             <div className="row" style={{ gap: 6 }}>
               <button className="iconbtn" style={{ width: 44, height: 44 }} onClick={() => reshare(i)} aria-label={t('Share again')}><Icon name="link" /></button>
-              <button className="iconbtn" style={{ width: 44, height: 44, color: 'var(--red)' }} onClick={() => revoke(i)} aria-label={t('Cancel invite')}><Icon name="trash" /></button>
+              <button className="iconbtn" style={{ width: 44, height: 44, color: 'var(--red-ink)' }} onClick={() => revoke(i)} aria-label={t('Cancel invite')}><Icon name="trash" /></button>
             </div>
           </div>)}
         </div>

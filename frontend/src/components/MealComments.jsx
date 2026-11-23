@@ -34,9 +34,9 @@ export default function MealComments({ social, recordId, myId, canComment }) {
   return <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
     {list.map(c => <div key={c.id} className="small" style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '6px 10px' }}>
       <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text}</div>
-      <div className="dim row between" style={{ fontSize: '.7rem', marginTop: 2 }}>
+      <div className="dim row between" style={{ fontSize: '.75rem', marginTop: 2 }}>
         <span>{c.by === myId ? t('You') : t('Your trainer')} · {fmtDate(c.at.slice(0, 10), true)}</span>
-        {c.by === myId && <button type="button" className="dim" style={{ fontSize: '.7rem', minHeight: 32 }} onClick={() => remove(c.id)}>{t('Delete')}</button>}
+        {c.by === myId && <button type="button" className="dim" style={{ fontSize: '.75rem', minHeight: 32 }} onClick={() => remove(c.id)}>{t('Delete')}</button>}
       </div>
     </div>)}
     {canComment && <div className="row" style={{ gap: 6, alignItems: 'flex-end' }}>

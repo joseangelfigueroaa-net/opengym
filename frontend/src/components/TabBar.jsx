@@ -70,7 +70,9 @@ export default function TabBar({ onStart }) {
     <nav id="tabbar" aria-label={t('Sections')}>
       <Tab on={['home', 'settings', 'plan', 'content', 'knowledge', 'my-trainer'].includes(cur)} icon="house" to="/home" label={t('Today')} />
       <Tab on={cur === 'log'} icon="plus" to="/log" label={t('Log')} />
-      <button className={'start' + (S.active ? ' rec' : '')} onClick={startWorkout}>
+      {/* a client whose trainer has nothing assigned today sees the button quiet, not promising a workout */}
+      <button className={'start' + (S.active ? ' rec' : '') + (!S.active && trainerLed(user) && !assignedFor(S, todayISO()) ? ' idle' : '')}
+        onClick={startWorkout} aria-label={!S.active && trainerLed(user) && !assignedFor(S, todayISO()) ? t('No workout assigned today') : undefined}>
         <span className="cir"><Icon name={S.active ? 'play' : 'dumbbell'} /></span>
         <span>{S.active ? t('Resume') : t('Start')}</span>
       </button>

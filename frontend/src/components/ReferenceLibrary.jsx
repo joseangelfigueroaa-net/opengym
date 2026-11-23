@@ -54,7 +54,7 @@ export default function ReferenceLibrary() {
         <div className="card">
           {list.map((x, i) => <div key={x.url || x.text} style={{ padding: '8px 0', borderTop: i ? '1px solid var(--sep)' : 0 }}>
             <div className="small">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.text}</a> : <i>{x.text}</i>}</div>
-            {x.by.length > 0 && <div className="dim" style={{ fontSize: '.72rem', marginTop: 2 }}>{t('Used in')}: {x.by.join(' · ')}</div>}
+            {x.by.length > 0 && <div className="dim" style={{ fontSize: '.75rem', marginTop: 2 }}>{t('Used in')}: {x.by.join(' · ')}</div>}
           </div>)}
         </div>
       </div>

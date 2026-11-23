@@ -32,7 +32,7 @@ function VolumeChips({ sessions, days, edited }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0 4px' }}>
       {v.map(([g, n]) => { const b = volumeBand(n); return <span key={g} className={'tag nocap ' + b.cls} title={b.label}>{g} {String(n).replace('.', ',')}</span> })}
     </div>
-    <div className="dim" style={{ fontSize: '.72rem' }}>{t('10 to 20 sets a week is the range with the best returns for muscle growth (Schoenfeld, 2017; ACSM, 2026); under 5 mostly maintains. A set counts in full for the main muscle and as half for the second one.')}</div>
+    <div className="dim" style={{ fontSize: '.75rem' }}>{t('10 to 20 sets a week is the range with the best returns for muscle growth (Schoenfeld, 2017; ACSM, 2026); under 5 mostly maintains. A set counts in full for the main muscle and as half for the second one.')}</div>
   </div>
 }
 
@@ -185,7 +185,7 @@ export default function TrainerPrograms() {
                 <span className="small capitalize" style={{ fontWeight: 500 }}>{exOr(x.id).n}</span>
                 <span className="small muted" style={{ flexShrink: 0 }}>{prescription(withRest(x, p), unit)}</span>
               </div>
-              <div className="dim" style={{ fontSize: '.72rem' }}>{EX_NOTES[x.id]}</div>
+              <div className="dim" style={{ fontSize: '.75rem' }}>{EX_NOTES[x.id]}</div>
             </div>)}
           </div>)}
         </div>}
@@ -205,7 +205,7 @@ export default function TrainerPrograms() {
       </div>
       <button type="button" className={'chip nocap' + (warmed ? ' on' : '')} aria-pressed={warmed} style={{ marginBottom: 10 }} onClick={toggleWarmup}>
         <Icon name={warmed ? 'check' : 'plus'} /> {t('Joint warm-up at the start (5 min)')}</button>
-      {!warmed && <div className="dim" style={{ fontSize: '.72rem', margin: '-4px 0 10px' }}>{t('Slow circles of neck, shoulders, spine, hips, ankles and wrists before the session (inspired by FRC).')}</div>}
+      {!warmed && <div className="dim" style={{ fontSize: '.75rem', margin: '-4px 0 10px' }}>{t('Slow circles of neck, shoulders, spine, hips, ankles and wrists before the session (inspired by FRC).')}</div>}
       {custom[editing] && <>
         <label className="small muted" style={{ display: 'grid', gap: 4, marginBottom: 10 }}>{t('Session name')}
           <TextField maxLength={40} value={custom[editing].name} onChange={e => setSession(editing, { name: e.target.value })} /></label>

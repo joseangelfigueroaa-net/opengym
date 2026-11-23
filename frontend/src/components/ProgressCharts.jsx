@@ -21,7 +21,7 @@ function Change({ pts, unit, goodDown }) {
   const good = goodDown ? diff < 0 : diff > 0
   return <div className="row between small" style={{ marginTop: 8 }}>
     <span className="muted">{fmtNum(first)} → {fmtNum(last)} {unit}</span>
-    <b style={{ color: diff === 0 ? 'var(--label-2)' : good ? 'var(--green)' : 'var(--orange)' }}>{signed(diff, unit)}</b>
+    <b style={{ color: diff === 0 ? 'var(--label-2)' : good ? 'var(--green-ink)' : 'var(--orange-ink)' }}>{signed(diff, unit)}</b>
   </div>
 }
 
@@ -76,7 +76,7 @@ export function TopLifts({ S, count = 4, onOpen }) {
         style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', color: 'inherit', padding: '10px 0', borderTop: i ? 'var(--hair) solid var(--sep)' : 'none' }}>
         <div className="row between" style={{ gap: 8 }}>
           <span className="capitalize" style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{EXIDX[id].n}</span>
-          <b style={{ flex: 'none', color: diff > 0 ? 'var(--green)' : diff < 0 ? 'var(--orange)' : 'var(--label-2)' }}>{signed(diff, S.unit)}{pct ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}</b>
+          <b style={{ flex: 'none', color: diff > 0 ? 'var(--green-ink)' : diff < 0 ? 'var(--orange-ink)' : 'var(--label-2)' }}>{signed(diff, S.unit)}{pct ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}</b>
         </div>
         <div className="small muted">{t('{0} workouts', pts.length)} · {fmtNum(first)} → {fmtNum(last)} {S.unit}</div>
         <div className="chart" style={{ marginTop: 4 }}><LineChart points={pts} h={80} unit={S.unit} color="var(--blue)" axes={false} /></div>

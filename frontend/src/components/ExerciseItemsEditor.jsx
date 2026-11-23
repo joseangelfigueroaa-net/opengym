@@ -81,13 +81,13 @@ export default function ExerciseItemsEditor({ items, onChange, nameOf, loads = {
           <div className="row between" style={{ gap: 8, alignItems: 'flex-start' }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600 }} className="capitalize">{i + 1}. {name(x.id)}</div>
-              {sg && <div className="dim" style={{ fontSize: '.72rem' }}>{t('Suggested')}: <b className={sg.up ? 'up' : ''}>{sg.text}</b>{sg.up ? ' · ' + t('top of the range last time') : ''}</div>}
-              {EX_NOTES[x.id] && <div className="dim" style={{ fontSize: '.72rem', marginTop: 2 }}>{EX_NOTES[x.id]}</div>}
+              {sg && <div className="dim" style={{ fontSize: '.75rem' }}>{t('Suggested')}: <b className={sg.up ? 'up' : ''}>{sg.text}</b>{sg.up ? ' · ' + t('top of the range last time') : ''}</div>}
+              {EX_NOTES[x.id] && <div className="dim" style={{ fontSize: '.75rem', marginTop: 2 }}>{EX_NOTES[x.id]}</div>}
             </div>
             <div className="row" style={{ gap: 2, flexShrink: 0 }}>
               <button type="button" className="iconbtn" style={{ width: 36, height: 36 }} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Move up')}><Icon name="chevronUp" /></button>
               <button type="button" className="iconbtn" style={{ width: 36, height: 36 }} disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label={t('Move down')}><Icon name="chevronDown" /></button>
-              <button type="button" className="iconbtn" style={{ width: 36, height: 36, color: 'var(--red)' }} onClick={() => remove(i)} aria-label={t('Remove {0}', name(x.id))}><Icon name="trash" /></button>
+              <button type="button" className="iconbtn" style={{ width: 36, height: 36, color: 'var(--red-ink)' }} onClick={() => remove(i)} aria-label={t('Remove {0}', name(x.id))}><Icon name="trash" /></button>
             </div>
           </div>
           <div style={{ marginTop: 8 }}>

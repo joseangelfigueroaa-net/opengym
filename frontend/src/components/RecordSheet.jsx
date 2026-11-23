@@ -60,7 +60,7 @@ function RecordSheet({ clientId, clientName, kind: fixedKind, onSaved, close }) 
     <div className="list" style={{ gap: 8, marginTop: 10 }}>
       {recordKindsFor(features).map(([k, def]) => (
         <button key={k} className="card row" style={{ gap: 12, textAlign: 'left', margin: 0, width: '100%', color: 'inherit' }} onClick={() => setKind(k)}>
-          <span className="iconbtn" style={{ color: 'var(--acc)' }} aria-hidden="true"><Icon name={def.icon} /></span>
+          <span className="iconbtn" style={{ color: 'var(--acc-ink)' }} aria-hidden="true"><Icon name={def.icon} /></span>
           <span style={{ fontWeight: 600 }}>{t(def.label)}</span>
         </button>
       ))}
@@ -87,7 +87,7 @@ function RecordSheet({ clientId, clientName, kind: fixedKind, onSaved, close }) 
         </> : <div className="dim">{(v.text || '').trim()
           ? t('No known food in this yet. Name the foods, e.g. "2 arepas, 100 g de pollo".')
           : t('Describe what you ate. The calories and macros are worked out for you.')}</div>}
-        <div className="dim" style={{ marginTop: 4, fontSize: '.72rem' }}>{t('Estimated from common food tables. Your trainer can correct it.')}</div>
+        <div className="dim" style={{ marginTop: 4, fontSize: '.75rem' }}>{t('Estimated from common food tables. Your trainer can correct it.')}</div>
       </div>
     </> : <div style={{ display: 'grid', gridTemplateColumns: def.fields.length > 1 ? '1fr 1fr' : '1fr', gap: 10, marginTop: 12 }}>
       {def.fields.map(([k, label, unit]) => (

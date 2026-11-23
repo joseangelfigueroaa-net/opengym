@@ -29,7 +29,7 @@ export default function Join() {
 
   const wrap = { display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '70vh', textAlign: 'center' }
   return <div className="narrow" style={wrap}>
-    <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', color: 'var(--acc)' }}><Icon name="personCircle" /></div>
+    <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', color: 'var(--acc-ink)' }}><Icon name="personCircle" /></div>
     {!inv ? <div className="muted" style={{ marginTop: 16 }}>{t('Loading…')}</div>
       : inv.error ? <>
         <h1 style={{ margin: '12px 0 6px' }}>{t('This link doesn’t work')}</h1>

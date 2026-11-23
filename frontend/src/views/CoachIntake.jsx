@@ -156,7 +156,7 @@ export default function CoachIntake() {
         </div>
         <TextArea rows={4} maxLength={600} value={p.limitations} onChange={e => set({ limitations: e.target.value })}
           placeholder={t('e.g. “dodgy left shoulder — no barbell overhead press”')} />
-        <div className="dim small" style={{ marginTop: 8, lineHeight: 1.5, color: 'var(--yellow)' }}>
+        <div className="dim small" style={{ marginTop: 8, lineHeight: 1.5, color: 'var(--yellow-ink)' }}>
           {t('If something actually hurts, see a professional — the Coach will program conservatively but it cannot diagnose anything.')}
         </div>
       </>}

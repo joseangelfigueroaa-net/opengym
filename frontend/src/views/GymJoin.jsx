@@ -40,7 +40,7 @@ export default function GymJoin() {
   const wrap = { display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '70vh', textAlign: 'center' }
   const staff = inv?.kind === 'trainer'
   return <div className="narrow" style={wrap}>
-    <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', color: 'var(--acc)' }}><Icon name="dumbbell" /></div>
+    <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', color: 'var(--acc-ink)' }}><Icon name="dumbbell" /></div>
     {!inv ? <div className="muted" style={{ marginTop: 16 }}>{t('Loading…')}</div>
       : inv.error ? <>
         <h1 style={{ margin: '12px 0 6px' }}>{t('This link doesn’t work')}</h1>
