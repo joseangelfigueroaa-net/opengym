@@ -43,7 +43,7 @@ test('a staff link makes a non-trainer a trainer, paid by the gym, and works onc
   assert.equal(user(db, 'ana').trainer.plan, G.STAFF_PLAN);
   assert.equal(user(db, 'ana').trainer.viaGym, gym.id);
   assert.equal(code(() => G.join(db, user(db, 'm1'), inv.token, {}, NOW)), 'used');
-  assert.deepEqual(G.roleOf(db, user(db, 'ana')), { id: gym.id, name: 'G', role: 'trainer', shift: 'morning', perms: [], brand: null });
+  assert.deepEqual(G.roleOf(db, user(db, 'ana')), { id: gym.id, name: 'G', role: 'trainer', shift: 'morning', perms: [], brand: null, logo: null });
 });
 
 test('the member code is reusable, but a person belongs to one gym', () => {
@@ -145,7 +145,7 @@ test('the owner overview shows load and activity, not personal data', () => {
   const m1 = v.members.find(m => m.id === 'm1');
   assert.equal(m1.trainerName, 'Ana');
   assert.equal(m1.status.code, 'inactive');
-  assert.deepEqual(Object.keys(m1).sort(), ['id', 'name', 'outside', 'perms', 'shift', 'since', 'status', 'trainerId', 'trainerName']);
+  assert.deepEqual(Object.keys(m1).sort(), ['avatar', 'id', 'name', 'outside', 'perms', 'shift', 'since', 'status', 'trainerId', 'trainerName']);
   assert.equal(v.members.filter(m => !m.trainerId).length, 3);
 });
 

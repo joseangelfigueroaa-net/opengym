@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../store/useUI.js'
+import { useStore } from '../store/useStore.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { METHODS } from '../lib/programs.js'
 import { Button, NumberField, TextArea, TextField } from '../components/ui.jsx'
 import TrainerProfileView, { profileIsEmpty } from '../components/TrainerProfileView.jsx'
+import { ProfilePhotoRow } from '../components/PhotoRows.jsx'
 import Icon from '../components/Icon.jsx'
 
 // A trainer's "My profile" (Trainnery): their story, certifications, experience, favourite
 // methodologies and a free description — what their clients see under "My trainer".
 export default function TrainerProfile() {
+  const user = useStore(s => s.user)
   const nav = useNavigate()
   const toast = useUI(s => s.toast)
   const [profile, setProfile] = useState(null)
@@ -46,7 +49,8 @@ export default function TrainerProfile() {
       : <>
         {profileIsEmpty(profile) && <div className="card small" style={{ borderColor: 'var(--acc)' }}>
           {t('Tell your clients who you are: your story, certifications and how you like to train.')}</div>}
-        <TrainerProfileView profile={profile} />
+        <TrainerProfileView profile={profile} photo={{ id: user?.id, v: user?.avatar }} />
+        <div className="card" style={{ padding: '4px 0' }}><ProfilePhotoRow /></div>
         <Button variant="primary" icon="pencil" onClick={() => setEdit({ ...profile, certifications: [...profile.certifications], methods: [...profile.methods] })}>{t('Edit profile')}</Button>
       </>}
   </div>

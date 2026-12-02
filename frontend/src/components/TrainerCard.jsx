@@ -7,6 +7,7 @@ import { exOr } from '../lib/exercises.js'
 import { useMyTrainer, useUnread, prescription } from '../lib/trainer.js'
 import { startFlow } from '../sheets.jsx'
 import Icon from './Icon.jsx'
+import Avatar from './Avatar.jsx'
 
 // On a client's Today: who their trainer is, the workout they assigned for today (with their
 // note and the rep range for each exercise), unread messages, and the latest thing the trainer
@@ -26,10 +27,13 @@ export default function TrainerCard({ nav }) {
 
   return <div className="card">
     <div className="row between" style={{ gap: 10 }}>
-      <button type="button" onClick={() => nav('/my-trainer')} style={{ minWidth: 0, background: 'none', color: 'inherit', textAlign: 'left', padding: 0 }}>
+      <button type="button" onClick={() => nav('/my-trainer')} className="row" style={{ minWidth: 0, background: 'none', color: 'inherit', textAlign: 'left', padding: 0, gap: 12 }}>
+        <Avatar id={trainer.id} v={trainer.avatar} name={trainer.name} size={48} />
+        <span style={{ minWidth: 0 }}>
         <div className="lbl2">{t('Your trainer')}</div>
         <div style={{ fontWeight: 600, fontSize: 17 }} className="capitalize">{trainer.name}</div>
         <div className="small accent">{t('See profile')}</div>
+        </span>
       </button>
       <button className="btn tinted" style={{ margin: 0, width: 'auto', flexShrink: 0 }} onClick={() => nav('/chat')}>
         <Icon name="chat" /> {unread ? t('{0} new', unread) : t('Message')}</button>

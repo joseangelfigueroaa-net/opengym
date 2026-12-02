@@ -16,6 +16,7 @@ import { forgetCoach } from '../lib/coach-api.js'
 import Icon from '../components/Icon.jsx'
 import { askSignOut } from '../components/SignOutButton.jsx'
 import { deleteAccountSheet } from '../components/DeleteAccountSheet.jsx'
+import { ProfilePhotoRow, GymLogoRow } from '../components/PhotoRows.jsx'
 import { trainerLed } from '../lib/trainer.js'
 import { useFeatures } from '../lib/features.js'
 import { Section, Row, SelectRow, Switch, Segmented, Button, TextField } from '../components/ui.jsx'
@@ -137,6 +138,8 @@ export default function Settings() {
           onClick={() => window.open(REPO, '_blank', 'noopener')} />
       </> : user ? <>
         <Row icon="personCircle" iconTint="var(--grey)" title={user.name} subtitle={t('Signed in with passkey — data syncs to this profile.')} />
+        <ProfilePhotoRow />
+        <GymLogoRow />
         {useStore.getState().config?.google && (user.google
           ? <Row icon="person" iconTint="var(--grey)" title={t('Google account linked')} subtitle={t('You can also sign in with Google.')} />
           : <Row icon="person" iconTint="var(--acc)" title={t('Link a Google account')} subtitle={t('Sign in with Google or Gmail too, to this same profile.')} accessory="chevron"

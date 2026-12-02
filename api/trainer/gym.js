@@ -85,11 +85,11 @@ export const limitsOf = gym => GYM_PLANS[isPlan(gym?.plan) ? gym.plan : 'basic']
 export function roleOf(db, user) {
   if (!user) return null;
   const own = ownedGym(db, user.id);
-  if (own) return { id: own.id, name: own.name, role: 'owner', brand: own.brand || null };
+  if (own) return { id: own.id, name: own.name, role: 'owner', brand: own.brand || null, logo: own.logo ? own.logo.v : null };
   const staff = db.gymStaff.find(s => s.userId === user.id);
-  if (staff) { const g = gymById(db, staff.gymId); if (g) return { id: g.id, name: g.name, role: 'trainer', shift: staff.shift, perms: staff.perms || [], brand: g.brand || null }; }
+  if (staff) { const g = gymById(db, staff.gymId); if (g) return { id: g.id, name: g.name, role: 'trainer', shift: staff.shift, perms: staff.perms || [], brand: g.brand || null, logo: g.logo ? g.logo.v : null }; }
   const m = memberRow(db, user.id);
-  if (m) { const g = gymById(db, m.gymId); if (g) return { id: g.id, name: g.name, role: 'member', shift: m.shift, perms: m.perms || DEFAULT_PERMS.member, brand: g.brand || null }; }
+  if (m) { const g = gymById(db, m.gymId); if (g) return { id: g.id, name: g.name, role: 'member', shift: m.shift, perms: m.perms || DEFAULT_PERMS.member, brand: g.brand || null, logo: g.logo ? g.logo.v : null }; }
   return null;
 }
 
@@ -251,7 +251,7 @@ export function unassign(db, gym, memberId) {
 export function load(db, gym) {
   return staffOf(db, gym.id).map(s => {
     const u = userOf(db, s.userId);
-    return { id: s.userId, name: u?.name || '?', shift: s.shift, perms: s.userId === gym.ownerId ? [...STAFF_PERMS] : s.perms || [], clients: gymClientsOf(db, gym, s.userId), limit: capOf(db, gym, s.userId), disabled: !!u?.disabled };
+    return { id: s.userId, name: u?.name || '?', avatar: u?.avatar ? u.avatar.v : null, shift: s.shift, perms: s.userId === gym.ownerId ? [...STAFF_PERMS] : s.perms || [], clients: gymClientsOf(db, gym, s.userId), limit: capOf(db, gym, s.userId), disabled: !!u?.disabled };
   });
 }
 
@@ -370,10 +370,10 @@ export function overview(db, gym, statusOf, now = Date.now()) {
     const outside = !tid && !!T.linkOf(db, m.userId);
     let status = { code: 'new', days: null, last: null };
     try { status = statusOf(m.userId) || status; } catch { /* one member's file never costs the list */ }
-    return { id: m.userId, name: u?.name || '?', shift: m.shift, since: m.since, perms: m.perms || DEFAULT_PERMS.member, trainerId: tid, trainerName: tid ? names[tid] : null, outside, status };
+    return { id: m.userId, name: u?.name || '?', avatar: u?.avatar ? u.avatar.v : null, shift: m.shift, since: m.since, perms: m.perms || DEFAULT_PERMS.member, trainerId: tid, trainerName: tid ? names[tid] : null, outside, status };
   });
   return {
-    gym: { id: gym.id, name: gym.name, plan: gym.plan, limits: limitsOf(gym), brand: gym.brand || null },
+    gym: { id: gym.id, name: gym.name, plan: gym.plan, limits: limitsOf(gym), brand: gym.brand || null, logo: gym.logo ? gym.logo.v : null },
     trainers, members,
     invites: openInvites(db, gym.id, now).map(i => ({ token: i.token, kind: i.kind, created: i.created, perms: i.perms || DEFAULT_PERMS[i.kind], trainerId: i.trainerId || null, expires: new Date(ms(i.created) + daysFor(i.kind) * 86400000).toISOString() }))
   };

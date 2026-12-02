@@ -9,6 +9,7 @@ import { SHIFTS, shiftLabel, shareGymLink, GYM_PLAN } from '../lib/gym.js'
 import { confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { LogoMark } from '../components/Logo.jsx'
+import Avatar, { GymLogo } from '../components/Avatar.jsx'
 import { MOBILE, shareExport } from '../lib/mobile.js'
 import { Button, SearchField, Segmented, Switch } from '../components/ui.jsx'
 
@@ -264,7 +265,7 @@ export default function Gym() {
     toast(left ? t('{0} assigned · {1} without room', assigned, left) : assigned === 1 ? t('1 member assigned') : t('{0} members assigned', assigned))
   }).catch(e => toast(e.message))
 
-  if (!d) return <div><div className="hdr"><LogoMark size={34} /><div style={{ flex: 1, marginLeft: 10 }}><h1 style={{ margin: 0 }}>{user.gym.name}</h1><div className="sub">{t('Loading…')}</div></div></div></div>
+  if (!d) return <div><div className="hdr"><GymLogo id={user.gym.id} v={user.gym.logo} size={34} /><div style={{ flex: 1, marginLeft: 10 }}><h1 style={{ margin: 0 }}>{user.gym.name}</h1><div className="sub">{t('Loading…')}</div></div></div></div>
 
   const unassigned = d.members.filter(m => !m.trainerId && !m.outside)
   const attention = d.members.filter(needsLook)
@@ -298,7 +299,7 @@ export default function Gym() {
 
   return <div>
     <div className="hdr">
-      <LogoMark size={34} />
+      <GymLogo id={d.gym.id} v={d.gym.logo} size={34} />
       <div style={{ flex: 1, marginLeft: 10, minWidth: 0 }}><h1 style={{ margin: 0 }} className="capitalize">{d.gym.name}</h1>
         <div className="sub">{t('{0} plan · {1} members · {2} trainers', t(GYM_PLAN[d.gym.plan] || d.gym.plan), d.members.length, d.trainers.length)}</div></div>
       <div className="row" style={{ gap: 8 }}>
@@ -335,6 +336,7 @@ export default function Gym() {
               const issue = issueOf(m)
               return <button key={m.id} className="row between" onClick={() => openMember(m)}
                 style={{ width: '100%', padding: '11px 0', borderTop: n ? '1px solid var(--sep)' : 'none', background: 'none', textAlign: 'left', color: 'inherit', gap: 10 }}>
+                <Avatar id={m.id} v={m.avatar} name={m.name} size={40} />
                 <div style={{ minWidth: 0, flex: '1 1 40%' }}><div className="pname capitalize" dir="auto">{m.name}</div>
                   <div className="dim" style={{ fontSize: '.75rem' }}>
                     {m.trainerName ? t('Trainer: {0}', m.trainerName) : m.outside ? t('Outside trainer') : <span style={{ color: 'var(--orange-ink)' }}>{t('No trainer')}</span>}
@@ -357,7 +359,8 @@ export default function Gym() {
           {d.trainers.map((x, n) => <button key={x.id} disabled={!isOwner} onClick={() => openTrainer(x)}
             style={{ display: 'block', width: '100%', padding: '11px 0', borderTop: n ? '1px solid var(--sep)' : 'none', background: 'none', textAlign: 'left', color: 'inherit' }}>
             <div className="row between" style={{ gap: 8 }}>
-              <div style={{ minWidth: 0 }}><div className="pname capitalize" dir="auto">{x.name}</div>
+              <Avatar id={x.id} v={x.avatar} name={x.name} size={40} />
+              <div style={{ minWidth: 0, flex: 1 }}><div className="pname capitalize" dir="auto">{x.name}</div>
                 <div className="dim" style={{ fontSize: '.75rem' }}>{t('{0} of {1} gym members', x.clients, x.limit)} · {shiftLabel(x.shift)}</div>
                 <div className="dim" style={{ fontSize: '.75rem' }}>{x.id === user.id && isOwner ? t('Owner') : permText('trainer', x.perms || [])}</div></div>
               {isOwner && <Icon name="chevronRight" className="dim" />}

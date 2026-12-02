@@ -260,7 +260,7 @@ export function clientSummary(user, link, S, rec = null, now = Date.now(), visit
   const last = workouts[workouts.length - 1];
   const lastW = weights[weights.length - 1];
   return {
-    id: user.id, name: user.name, since: link.created, gym: !!link.viaGym,
+    id: user.id, name: user.name, avatar: user.avatar ? user.avatar.v : null, since: link.created, gym: !!link.viaGym,
     unit: S.unit || 'kg',
     workouts: workouts.length,
     last30: workouts.filter(w => w.d && daysAgo(w.d, now) < 30).length,

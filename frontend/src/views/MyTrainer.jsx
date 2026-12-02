@@ -20,7 +20,7 @@ export default function MyTrainer() {
     {trainer === undefined ? <div className="muted small">{t('Loading…')}</div>
       : !trainer ? <div className="empty small">{t('You don’t have a trainer yet. When a trainer invites you, you can chat with them here.')}</div>
       : <>
-        <TrainerProfileView profile={trainer.profile || { name: trainer.name, age: null, years: null, story: '', certifications: [], methods: [], about: '' }} />
+        <TrainerProfileView photo={{ id: trainer.id, v: trainer.avatar }} profile={trainer.profile || { name: trainer.name, age: null, years: null, story: '', certifications: [], methods: [], about: '' }} />
         <Button variant="primary" icon="chat" onClick={() => nav('/chat')}>{t('Message')}</Button>
       </>}
   </div>

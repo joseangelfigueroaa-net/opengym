@@ -17,6 +17,7 @@ import LineChart from '../components/LineChart.jsx'
 import Reactions from '../components/Reactions.jsx'
 import MealComments from '../components/MealComments.jsx'
 import ProgressPhotos from '../components/ProgressPhotos.jsx'
+import Avatar from '../components/Avatar.jsx'
 import Icon from '../components/Icon.jsx'
 import { Segmented } from '../components/ui.jsx'
 
@@ -80,7 +81,8 @@ export default function TrainerClient() {
   return <div>
     <div className="hdr">
       <button className="iconbtn" onClick={() => nav('/trainer')} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, marginLeft: 8, minWidth: 0 }}>
+      <span style={{ marginLeft: 8, display: 'inline-flex' }}><Avatar id={c.id} v={c.avatar} name={c.name} size={44} /></span>
+      <div style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
         <h1 style={{ margin: 0 }} className="capitalize">{c.name}</h1>
         <div className="sub">{t('Client since {0}', fmtDate(c.since.slice(0, 10)))} · <span className={'tag nocap ' + st.cls}>{st.text}</span></div>
       </div>

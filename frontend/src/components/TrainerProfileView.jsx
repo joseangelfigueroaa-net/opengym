@@ -1,3 +1,4 @@
+import Avatar from './Avatar.jsx'
 import { t } from '../lib/i18n.js'
 import Icon from './Icon.jsx'
 
@@ -5,7 +6,7 @@ import Icon from './Icon.jsx'
 // client's "My trainer": name, age and experience up top, then whatever sections they filled in.
 export const profileIsEmpty = p => !p || (!p.age && p.years == null && !p.story && !p.about && !p.certifications.length && !p.methods.length)
 
-export default function TrainerProfileView({ profile: p }) {
+export default function TrainerProfileView({ profile: p, photo }) {
   const meta = [p.age ? t('{0} years old', p.age) : null,
     p.years != null ? (p.years === 1 ? t('1 year of experience') : t('{0} years of experience', p.years)) : null].filter(Boolean)
   const Block = ({ title, children }) => <div className="card">
@@ -14,8 +15,9 @@ export default function TrainerProfileView({ profile: p }) {
 
   return <>
     <div className="card row" style={{ gap: 14, alignItems: 'center' }}>
-      <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center',
-        background: 'var(--acc)', color: 'var(--on-acc)', fontSize: 28, fontWeight: 700 }}>{(p.name || '?').trim().charAt(0).toUpperCase()}</div>
+      {photo?.v ? <Avatar id={photo.id} v={photo.v} name={p.name} size={64} />
+        : <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center',
+          background: 'var(--acc)', color: 'var(--on-acc)', fontSize: 28, fontWeight: 700 }}>{[...(p.name || '?').trim()][0]?.toUpperCase()}</div>}
       <div style={{ minWidth: 0 }}>
         <div className="capitalize" style={{ fontSize: 22, fontWeight: 700, overflowWrap: 'anywhere' }}>{p.name}</div>
         <div className="muted small">{meta.length ? meta.join(' · ') : t('Personal trainer')}</div>

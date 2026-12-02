@@ -586,3 +586,34 @@ test('anyone can delete their own account, after confirming; admins and gym owne
   assert.equal((await get('/api/admin/user?id=c1', { who: 'admin' })).status, 404);
   assert.ok(!fs.readdirSync(DATA).some(f => /(^|-)c1\.json$/.test(f)), 'no file of theirs is left');
 });
+
+test('profile photos and gym logos: signed-in only, owner-only logo, real images only, gone with the account', async () => {
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 7)]).toString('base64');
+  assert.equal((await post('/api/me/avatar', { file: { type: 'image/png', data: png } })).status, 401);
+  assert.equal((await post('/api/me/avatar', { file: { type: 'image/png', data: Buffer.from('<svg/>').toString('base64') } }, { who: 't2' })).status, 400, 'bytes must match the type');
+  assert.equal((await post('/api/me/avatar', { file: { type: 'image/svg+xml', data: png } }, { who: 't2' })).status, 400, 'no SVG');
+  const up = await post('/api/me/avatar', { file: { type: 'image/png', data: png } }, { who: 't2' });
+  assert.equal(up.status, 200);
+  assert.equal((await get('/api/me', { who: 't2' })).json.user.avatar, up.json.avatar);
+  assert.equal((await get('/api/avatar?id=t2&v=' + up.json.avatar)).status, 401, 'not for strangers');
+  const img = await get('/api/avatar?id=t2&v=' + up.json.avatar, { who: 'c2' });
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal((await get('/api/avatar?id=t1', { who: 'c2' })).status, 404, 'no photo yet');
+  // the gym logo: only the owner
+  assert.equal((await post('/api/gym/logo', { file: { type: 'image/png', data: png } }, { who: 't1' })).status, 403);
+  const logo = await post('/api/gym/logo', { file: { type: 'image/png', data: png } }, { who: 'g1' });
+  assert.equal(logo.status, 200);
+  const gid = (await get('/api/gym', { who: 'g1' })).json.gym.id;
+  assert.equal((await get('/api/gym', { who: 'g1' })).json.gym.logo, logo.json.logo);
+  assert.equal((await get('/api/gym/logo?id=' + gid, { who: 't3' })).status, 200);
+  assert.equal((await post('/api/gym/logo/delete', {}, { who: 'g1' })).status, 200);
+  assert.equal((await get('/api/gym/logo?id=' + gid, { who: 't3' })).status, 404);
+  // removing the photo, and deleting the account takes it too
+  assert.equal((await post('/api/me/avatar/delete', {}, { who: 't2' })).status, 200);
+  assert.equal((await get('/api/avatar?id=t2', { who: 'c2' })).status, 404);
+  await post('/api/me/avatar', { file: { type: 'image/png', data: png } }, { who: 'c2' });
+  assert.ok(fs.existsSync(path.join(DATA, 'avatars', 'c2')));
+  assert.equal((await post('/api/me/delete', { confirm: 'delete my account' }, { who: 'c2' })).status, 200);
+  assert.ok(!fs.existsSync(path.join(DATA, 'avatars', 'c2')), 'the photo goes with the account');
+});

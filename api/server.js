@@ -37,7 +37,7 @@ const SESSION_DAYS = Math.max(1, +(process.env.SESSION_DAYS || 90) || 90);
 const MAX_BODY = 5 * 1024 * 1024;        // a whole training history, or an uploaded file
 const SMALL_BODY = 256 * 1024;            // everything else: no form or message comes near this
 // Files travel as base64 inside JSON (a 3.5 MB photo is about 4.7 MB on the wire), so those routes get the big limit
-const LARGE_BODIES = new Set(['PUT /api/data', 'POST /api/trainer/content', 'POST /api/photos']);
+const LARGE_BODIES = new Set(['PUT /api/data', 'POST /api/trainer/content', 'POST /api/photos', 'POST /api/me/avatar', 'POST /api/gym/logo']);
 // Secure cookies require HTTPS; over plain http://localhost the flag would drop the cookie
 const SECURE = /^https:/i.test(ORIGIN) ? ' Secure;' : '';
 
@@ -64,7 +64,7 @@ db.invites = db.invites || [];
 gym.ensureShape(db);
 const isAdmin = user => !!user && (user.admin === true || ADMIN_UIDS.includes(user.id));
 // What the app learns about the signed-in account. `trainer` is null for everyone but trainers.
-const publicUser = user => ({ id: user.id, name: user.name, admin: isAdmin(user), google: !!user.google, trainer: trainer.isTrainer(user) ? { plan: trainer.planOf(user), features: trainer.featuresOf(user) } : null, gym: gym.roleOf(db, user) });
+const publicUser = user => ({ id: user.id, name: user.name, avatar: user.avatar ? user.avatar.v : null, admin: isAdmin(user), google: !!user.google, trainer: trainer.isTrainer(user) ? { plan: trainer.planOf(user), features: trainer.featuresOf(user) } : null, gym: gym.roleOf(db, user) });
 // A trainer's invite link doubles as a signup code on an invite-only instance, so a new client
 // can create a profile from the link alone. Signing up reserves the link for that profile
 // (signupBy); accepting it afterwards is what links the two and spends it.
@@ -400,6 +400,7 @@ async function deleteAccount(u) {
   }
   await Promise.all(names.map(n => files.remove(n)));
   for (const dir of ['content', 'photos']) await fs.promises.rm(path.join(DATA, dir, id), { recursive: true, force: true });
+  await fs.promises.rm(path.join(DATA, 'avatars', id), { force: true });
   coachJobs.clearUser(u.id);
   return clients.length;
 }

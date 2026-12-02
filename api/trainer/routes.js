@@ -18,6 +18,7 @@ import * as PH from './photos.js';
 import * as G from './gym.js';
 import * as V from './visits.js';
 import * as RT from './retention.js';
+import * as AV from './avatars.js';
 import { createResearch } from './research.js';
 import { estimateMeal, prefetchMeal } from './nutrition.js';
 import { demoClient } from './demo.js';
@@ -208,6 +209,10 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
   }
   // A gym's posts live like a trainer's, filed under the gym's id; each one says who wrote it.
   const gymOf = user => { const r = G.roleOf(db(), user); return r ? G.gymById(db(), r.id) : null; };
+  const sendImage = (res, file, type) => fs.promises.stat(file).then(st => {
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  }, () => json(res, 404, { error: 'not found' }));
   const canSeeGymContent = (user, gym) => {
     const r = G.roleOf(db(), user);
     return !!r && r.id === gym.id && (r.role !== 'member' || (r.perms || []).includes('content'));
@@ -219,6 +224,64 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
   const withAuthor = (post, owner) => ({ ...K.publicPost(post), source: owner, author: authorOf(post, owner), by: post.by || owner });
 
   return {
+    /* ------------------------------ profile photos and gym logos ------------------------------ */
+
+    // Your own profile photo: anyone signed in, trainer, client or gym owner.
+    'POST /api/me/avatar': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const body = await readBody(req);
+      try {
+        const { type, bytes } = AV.cleanImage(body.file);
+        await fs.promises.mkdir(path.join(dataDir, 'avatars'), { recursive: true });
+        await fs.promises.writeFile(path.join(dataDir, 'avatars', safe(user.id)), bytes);
+        user.avatar = { v: Date.now().toString(36), type };
+        saveDb();
+        json(res, 200, { avatar: user.avatar.v });
+      } catch (e) { if (e instanceof AV.ImageError) return json(res, 400, { error: e.message }); throw e; }
+    },
+    'POST /api/me/avatar/delete': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      await fs.promises.rm(path.join(dataDir, 'avatars', safe(user.id)), { force: true });
+      delete user.avatar; saveDb();
+      json(res, 200, { avatar: null });
+    },
+    // Photos and logos are seen by anyone signed in; the version in the URL makes them cacheable for good.
+    'GET /api/avatar': async (req, res) => {
+      if (!signedIn(req, res)) return;
+      const u = userById(String(query(req, 'id') || ''));
+      if (!u || !u.avatar) return json(res, 404, { error: 'not found' });
+      sendImage(res, path.join(dataDir, 'avatars', safe(u.id)), u.avatar.type);
+    },
+    // The gym's logo: only its owner changes it.
+    'POST /api/gym/logo': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = G.roleOf(db(), user)?.role === 'owner' ? gymOf(user) : null;
+      if (!gym) return json(res, 403, { error: 'only the gym owner can change its logo' });
+      const body = await readBody(req);
+      try {
+        const { type, bytes } = AV.cleanImage(body.file);
+        await fs.promises.mkdir(path.join(dataDir, 'gymlogos'), { recursive: true });
+        await fs.promises.writeFile(path.join(dataDir, 'gymlogos', safe(gym.id)), bytes);
+        gym.logo = { v: Date.now().toString(36), type };
+        saveDb();
+        json(res, 200, { logo: gym.logo.v });
+      } catch (e) { if (e instanceof AV.ImageError) return json(res, 400, { error: e.message }); throw e; }
+    },
+    'POST /api/gym/logo/delete': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = G.roleOf(db(), user)?.role === 'owner' ? gymOf(user) : null;
+      if (!gym) return json(res, 403, { error: 'only the gym owner can change its logo' });
+      await fs.promises.rm(path.join(dataDir, 'gymlogos', safe(gym.id)), { force: true });
+      delete gym.logo; saveDb();
+      json(res, 200, { logo: null });
+    },
+    'GET /api/gym/logo': async (req, res) => {
+      if (!signedIn(req, res)) return;
+      const gym = G.gymById(db(), String(query(req, 'id') || ''));
+      if (!gym || !gym.logo) return json(res, 404, { error: 'not found' });
+      sendImage(res, path.join(dataDir, 'gymlogos', safe(gym.id)), gym.logo.type);
+    },
+
     /* ------------------------------ science news ------------------------------ */
 
     // New peer-reviewed papers by topic, for trainers and gym owners (trainer/research.js).
@@ -259,7 +322,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
           return { ...T.clientSummary(u, l, readState(u.id), recordsOf(u.id), now, visitsFor(u.id)), unread: C.unreadFor(chatSince(u.id, l), trainer.id) };
         } catch (e) {
           console.error('client summary failed', u.id, e.message);
-          return { id: u.id, name: u.name, since: l.created, workouts: 0, status: { code: 'new', days: null, last: null }, unread: 0 };
+          return { id: u.id, name: u.name, avatar: AV.versionOf(u), since: l.created, workouts: 0, status: { code: 'new', days: null, last: null }, unread: 0 };
         }
       }).filter(Boolean);
       const staff = db().gymStaff.find(s => s.userId === trainer.id);
@@ -711,7 +774,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const link = T.linkOf(db(), user.id);
       const t = link && userById(link.trainerId);
       json(res, 200, { trainer: t ? {
-        id: t.id, name: t.name, since: link.created, profile: P.publicProfile(t),
+        id: t.id, name: t.name, avatar: AV.versionOf(t), since: link.created, profile: P.publicProfile(t),
         features: T.featuresOf(t), macroGoal: T.hasFeature(t, 'macros') ? profileFor(assignOf(user.id), t.id)?.macros || null : null
       } : null });
     },
@@ -837,7 +900,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         gym = own; uid = query(req, 'with');
         const u = userById(uid);
         if (!u || !inGym(gym, uid)) return json(res, 404, { error: 'this person is not at your gym' });
-        other = { id: u.id, name: u.name };
+        other = { id: u.id, name: u.name, avatar: AV.versionOf(u) };
       } else {
         gym = gymOf(user); uid = user.id;
         if (!gym || gym.ownerId === user.id) return json(res, 404, { error: 'you have no gym to write to' });
