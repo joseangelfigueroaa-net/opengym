@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
-import { post, seatsText, isFull, dayLong, weekdayName, creditsText, bookedText, packText } from '../lib/classes.js'
+import { post, seatsText, isFull, dayLong, weekdayName, creditsText, bookedText, packText, balanceText } from '../lib/classes.js'
 import { confirmSheet } from '../sheets.jsx'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
@@ -128,7 +128,7 @@ function RosterSheet({ sessionKey, close, staff, onChange }) {
     <h4 className="sec" style={{ marginTop: 4 }}>{t('Seats')}</h4>
     {seats.length === 0 && <div className="dim small">{t('Nobody has booked yet.')}</div>}
     {seats.map(p => <Person key={p.id} p={p} sub={[p.spot ? t('Spot {0}', p.spot) : null, p.from === 'waiting' ? t('From the waiting list') : p.from === 'standing' ? t('Every week') : null,
-      p.unpaid ? t('No credit used') : null, p.credits != null ? t('{0} left', p.credits) : null].filter(Boolean).join(' · ') || null}>
+      p.unpaid ? t('No credit used') : null, p.unlimited ? t('Unlimited') : p.credits != null ? t('{0} left', p.credits) : null].filter(Boolean).join(' · ') || null}>
       {canMark && !s.cancelled ? <>
         <button className={'btn xs ' + (p.state === 'attended' ? 'primary' : 'tinted')} style={{ margin: 0, minHeight: 36 }} aria-pressed={p.state === 'attended'} onClick={() => mark(p, p.state === 'attended' ? 'booked' : 'attended')}><Icon name="check" />{t('Came')}</button>
         <button className={'btn xs ' + (p.state === 'noshow' ? 'danger' : 'tinted')} style={{ margin: 0, minHeight: 36 }} aria-pressed={p.state === 'noshow'} onClick={() => mark(p, p.state === 'noshow' ? 'booked' : 'noshow')}>{t('Did not come')}</button>
@@ -244,7 +244,8 @@ export const classSheet = (s, opts = {}) => openSheet(close => <ClassSheet s={s}
 function PacksSheet({ credits }) {
   return <>
     <h3 style={{ marginBottom: 2 }}>{t('Your class credits')}</h3>
-    <div style={{ fontSize: 34, fontWeight: 700, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{credits.left}</div>
+    <div style={{ fontSize: credits.unlimited ? 24 : 34, fontWeight: 700, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{credits.unlimited ? balanceText(credits) : credits.left}</div>
+    {credits.unlimited && credits.left > 0 && <div className="dim small">{t('Plus {0} in other packs, for when the plan ends.', credits.left)}</div>}
     <div className="muted small" style={{ marginBottom: 12 }}>{t('Each booking uses the credits the class costs. Cancel in time and they come back; a late cancel or a no-show keeps them. Packs are bought at the gym.')}</div>
     {credits.packs.map((k, i) => <div key={k.id} className="row between small" style={{ padding: '8px 0', borderTop: i ? '1px solid var(--sep)' : 'none', opacity: k.expired || !k.left ? 0.6 : 1 }}>
       <span>{packText(k)}</span>{k.note && <span className="dim">{k.note}</span>}</div>)}

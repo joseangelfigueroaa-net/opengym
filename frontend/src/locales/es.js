@@ -1730,4 +1730,11 @@ export default {
   "the number of classes": "el número de clases",
   "the reminder": "el recordatorio",
   "class packs": "los paquetes de clases",
+  // unlimited packs
+  "Unlimited": "Ilimitado",
+  "Unlimited until {0}": "Ilimitado hasta el {0}",
+  "Plus {0} in other packs, for when the plan ends.": "Y {0} más en otros paquetes, para cuando termine el plan.",
+  "Unlimited classes": "Clases ilimitadas",
+  "Any class, as many as the booking rules allow, until it expires.": "Cualquier clase, tantas como permitan las reglas de reserva, hasta que venza.",
+  "Load unlimited classes": "Cargar clases ilimitadas",
 }

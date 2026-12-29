@@ -33,6 +33,7 @@
  * at the desk and loads it here. A seat given up in time, or a class the gym calls off, gives the
  * credits back; a late cancel or a no-show keeps them. Places on the waiting list cost nothing
  * until they turn into a seat; someone with no credits left is passed over, not removed.
+ * An unlimited pack (a monthly plan) pays for any class until it expires; it never runs down.
  *
  * Spots: a class with `spots` has numbered places (bikes, mats) 1…cap. A member picks one; the
  * desk and the waiting list get the lowest free one.
@@ -232,21 +233,27 @@ const mineIn = (s, userId) => s.booked.find(b => b.userId === userId && b.state 
 /* ---------------- class packs ---------------- */
 
 const costOf = (file, r) => (file.rules.useCredits ? (r.type.cost ?? 1) : 0);
-const usable = (k, today) => k.left > 0 && (!k.expires || k.expires >= today);
+const usable = (k, today) => (k.unlimited || k.left > 0) && (!k.expires || k.expires >= today);
 // the pack that runs out first goes first; packs that never expire go last
 const byExpiry = (a, b) => (a.expires || '9999').localeCompare(b.expires || '9999') || a.at.localeCompare(b.at);
 
-/** Credits a person can still spend. */
+/** Credits a person can still spend, not counting an unlimited pack. */
 export function creditsLeft(file, userId, today) {
   ensureShape(file);
-  return (file.credits[userId] || []).filter(k => usable(k, today)).reduce((n, k) => n + k.left, 0);
+  return (file.credits[userId] || []).filter(k => usable(k, today) && !k.unlimited).reduce((n, k) => n + k.left, 0);
 }
+/** The unlimited pack that pays for this person's classes today, if any (the one lasting longest). */
+const unlimitedPack = (file, userId, today) => (file.credits[userId] || []).filter(k => k.unlimited && usable(k, today)).sort(byExpiry).pop() || null;
+export function hasUnlimited(file, userId, today) { ensureShape(file); return !!unlimitedPack(file, userId, today); }
+const canPay = (file, userId, cost, today) => !cost || !!unlimitedPack(file, userId, today) || creditsLeft(file, userId, today) >= cost;
 
 /** Takes `cost` credits. Returns what was taken from which pack ([] when free), or null when
  *  there are not enough. */
 function charge(file, userId, cost, today) {
   if (!cost) return [];
-  const packs = (file.credits[userId] || []).filter(k => usable(k, today)).sort(byExpiry);
+  const free = unlimitedPack(file, userId, today);
+  if (free) return [{ id: free.id, n: 0 }];                    // nothing to take, nothing to give back
+  const packs = (file.credits[userId] || []).filter(k => usable(k, today) && !k.unlimited).sort(byExpiry);
   if (packs.reduce((n, k) => n + k.left, 0) < cost) return null;
   const paid = [];
   for (const k of packs) {
@@ -268,11 +275,12 @@ function refund(file, userId, paid) {
 /** The gym loads a pack it sold at the desk. */
 export function addCredits(file, userId, body, now, tz = DEFAULT_TZ, by = null) {
   ensureShape(file);
-  const n = whole(body.n, 1, MAX_PACK, 'the number of classes');
+  const unlimited = !!body.unlimited;
+  const n = unlimited ? 0 : whole(body.n, 1, MAX_PACK, 'the number of classes');
   const expires = body.expires && ISO_DAY.test(body.expires) ? body.expires : null;
   if (expires && expires < dayIn(now, tz)) throw new ClassError('bad', 'the pack expires before today');
   const list = (file.credits[userId] ||= []);
-  const k = { id: id('k'), n, left: n, expires, note: text(body.note, 60), at: new Date(now).toISOString(), by };
+  const k = { id: id('k'), n, left: n, ...(unlimited ? { unlimited: true } : {}), expires, note: text(body.note, 60), at: new Date(now).toISOString(), by };
   list.push(k);
   return k;
 }
@@ -290,8 +298,9 @@ export function deleteCredits(file, userId, packId) {
 export function creditsOf(file, userId, today) {
   ensureShape(file);
   const packs = (file.credits[userId] || []).slice().sort((a, b) => b.at.localeCompare(a.at))
-    .map(k => ({ id: k.id, n: k.n, left: k.left, expires: k.expires, note: k.note, at: k.at, expired: !!k.expires && k.expires < today }));
-  return { left: creditsLeft(file, userId, today), packs };
+    .map(k => ({ id: k.id, n: k.n, left: k.left, unlimited: !!k.unlimited, expires: k.expires, note: k.note, at: k.at, expired: !!k.expires && k.expires < today }));
+  const u = unlimitedPack(file, userId, today);
+  return { left: creditsLeft(file, userId, today), unlimited: !!u, unlimitedUntil: u ? u.expires : null, packs };
 }
 
 /* ---------------- spots ---------------- */
@@ -382,7 +391,7 @@ export function book(file, userId, key, now, tz = DEFAULT_TZ, { force = false, b
     st.make(place);
     return place ? { state: 'booked', spot: place } : { state: 'booked' };
   }
-  if (!force && cost && creditsLeft(file, userId, today) < cost) throw broke();
+  if (!force && !canPay(file, userId, cost, today)) throw broke();
   s.waiting.push({ userId, at });
   return { state: 'waiting', position: s.waiting.length };
 }
@@ -519,7 +528,7 @@ export function prune(file, today) {
   }
   // packs used up or run out long ago
   for (const [userId, list] of Object.entries(file.credits)) {
-    const keep = list.filter(k => !((k.expires && k.expires < oldest) || (k.left === 0 && k.at.slice(0, 10) < oldest)));
+    const keep = list.filter(k => !((k.expires && k.expires < oldest) || (k.left === 0 && !k.unlimited && k.at.slice(0, 10) < oldest)));
     if (keep.length !== list.length) { changed = true; if (keep.length) file.credits[userId] = keep; else delete file.credits[userId]; }
   }
   return changed;

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
-import { post, WEEKDAYS, weekdayName, addDays, dayLabel, creditsText, packText } from '../lib/classes.js'
+import { post, WEEKDAYS, weekdayName, addDays, dayLabel, creditsText, packText, balanceText } from '../lib/classes.js'
 import { confirmSheet } from '../sheets.jsx'
 import { SessionCard, rosterSheet } from '../components/ClassParts.jsx'
 import Icon from '../components/Icon.jsx'
@@ -86,25 +86,30 @@ const RULES = [
 function MemberCredits({ id, close, onChange }) {
   const [d, setD] = useState(null)
   const [n, setN] = useState(10)
+  const [unlimited, setUnlimited] = useState(false)
   const [expires, setExpires] = useState('')
   const [note, setNote] = useState('')
   const load = () => api('/api/gym/classes/credits?id=' + encodeURIComponent(id)).then(setD).catch(e => { toast(e.message); close() })
   useEffect(() => { load() }, [id])
   if (!d) return <div className="muted small">{t('Loading…')}</div>
-  const add = () => post('/api/gym/classes/credits', { id, n, expires, note }).then(v => { setD(x => ({ ...x, ...v })); setNote(''); onChange(); toast(t('Pack loaded')) }).catch(e => toast(e.message))
+  const add = () => post('/api/gym/classes/credits', { id, n, unlimited, expires, note }).then(v => { setD(x => ({ ...x, ...v })); setNote(''); onChange(); toast(t('Pack loaded')) }).catch(e => toast(e.message))
   const del = k => confirmSheet({ title: t('Delete this pack?'), message: t('{0}. The credits left in it are gone.', packText(k)), confirmText: t('Delete'), danger: true,
     onConfirm: () => post('/api/gym/classes/credits/delete', { id, pack: k.id }).then(v => { setD(x => ({ ...x, ...v })); onChange() }).catch(e => toast(e.message)) })
   return <>
     <div className="row" style={{ gap: 10, marginBottom: 6 }}><Avatar id={d.id} v={d.avatar} name={d.name} size={40} />
-      <div><h3 className="capitalize" style={{ margin: 0 }}>{d.name}</h3><div className="muted small">{t('{0} credits left', d.left)}</div></div></div>
+      <div><h3 className="capitalize" style={{ margin: 0 }}>{d.name}</h3><div className="muted small">{balanceText(d)}</div></div></div>
     <h4 className="sec">{t('Load a pack')}</h4>
     <div style={{ display: 'grid', gap: 10 }}>
-      <Stepper label={t('Classes')} value={n} step={1} decimal={false} onChange={x => setN(Math.max(1, Math.min(200, x)))} />
+      <div className="row between" style={{ gap: 12 }}>
+        <div style={{ minWidth: 0 }}><div>{t('Unlimited classes')}</div><div className="dim small">{t('Any class, as many as the booking rules allow, until it expires.')}</div></div>
+        <Switch checked={unlimited} onChange={setUnlimited} label={t('Unlimited classes')} />
+      </div>
+      {!unlimited && <Stepper label={t('Classes')} value={n} step={1} decimal={false} onChange={x => setN(Math.max(1, Math.min(200, x)))} />}
       <div className="row" style={{ gap: 10 }}>
         <div style={{ flex: 1 }}><label className="small muted" htmlFor="pk-exp">{t('Expires (optional)')}</label><TextField id="pk-exp" type="date" value={expires} onChange={e => setExpires(e.target.value)} /></div>
         <div style={{ flex: 1 }}><label className="small muted" htmlFor="pk-note">{t('Note (optional)')}</label><TextField id="pk-note" value={note} onChange={e => setNote(e.target.value)} placeholder={t('Monthly plan')} maxLength={60} /></div>
       </div>
-      <Button variant="primary" icon="plus" onClick={add}>{n === 1 ? t('Load 1 class') : t('Load {0} classes', n)}</Button>
+      <Button variant="primary" icon="plus" onClick={add}>{unlimited ? t('Load unlimited classes') : n === 1 ? t('Load 1 class') : t('Load {0} classes', n)}</Button>
     </div>
     <div className="dim small" style={{ margin: '8px 2px 0' }}>{t('Nothing is charged in the app: load what the member paid at the desk.')}</div>
     {d.packs.length > 0 && <>
@@ -136,7 +141,7 @@ function Packs({ rules, onRules }) {
     {!d.members.length && <div className="empty small">{t('No members yet.')}</div>}
     {list.map(m => <button key={m.id} className="card row between" style={{ width: '100%', gap: 10, textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: '10px 14px' }} onClick={() => open(m)}>
       <span className="row" style={{ gap: 10, minWidth: 0 }}><Avatar id={m.id} v={m.avatar} name={m.name} size={32} /><span className="capitalize" style={{ overflowWrap: 'anywhere' }}>{m.name}</span></span>
-      <span className={'tag nocap' + (m.left ? '' : ' warn')} style={{ flex: 'none' }}>{creditsText(m.left)}</span></button>)}
+      <span className={'tag nocap' + (m.unlimited ? ' ok' : m.left ? '' : ' warn')} style={{ flex: 'none' }}>{m.unlimited ? t('Unlimited') : creditsText(m.left)}</span></button>)}
   </>
 }
 

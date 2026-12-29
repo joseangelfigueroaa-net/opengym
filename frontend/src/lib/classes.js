@@ -34,6 +34,8 @@ export const bookedText = r => r.state === 'booked' ? (r.spot ? t('Seat booked �
 
 export const creditsText = n => n === 1 ? t('1 credit') : t('{0} credits', n)
 /** A pack in one line: "10 classes · 4 left · until 30 Dec". */
-export const packText = k => [k.n === 1 ? t('1 class') : t('{0} classes', k.n), k.left === 1 ? t('1 left') : t('{0} left', k.left),
+export const packText = k => [...(k.unlimited ? [t('Unlimited')] : [k.n === 1 ? t('1 class') : t('{0} classes', k.n), k.left === 1 ? t('1 left') : t('{0} left', k.left)]),
   k.expires ? (k.expired ? t('expired {0}', shortDate(k.expires)) : t('until {0}', shortDate(k.expires))) : null].filter(Boolean).join(' · ')
+/** A balance: "Unlimited until 31 Jan" or "4 credits". */
+export const balanceText = c => c.unlimited ? (c.unlimitedUntil ? t('Unlimited until {0}', shortDate(c.unlimitedUntil)) : t('Unlimited')) : creditsText(c.left)
 export const shortDate = iso => utcDate(iso).toLocaleDateString(dateLocale(), { timeZone: 'UTC', day: 'numeric', month: 'short' })

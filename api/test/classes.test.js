@@ -271,3 +271,27 @@ test('reminders: once, remindHours before, not for a seat booked inside that win
   CL.setRules(f, { remindHours: 0 });
   assert.deepEqual(CL.dueReminders(f, NOW + 19.5 * H, TZ), [], 'off');
 });
+
+test('an unlimited pack pays for any class until it expires, and never runs down', () => {
+  const { f, tue, mon, k } = setup({ useCredits: 1 });
+  const today = '2026-11-16';
+  const plan = CL.addCredits(f, 'm1', { unlimited: true, expires: '2026-11-30', note: 'Plan mensual' }, NOW, TZ);
+  const ten = CL.addCredits(f, 'm1', { n: 10 }, NOW, TZ);
+  assert.equal(plan.unlimited, true);
+  assert.equal(CL.hasUnlimited(f, 'm1', today), true);
+  CL.book(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);
+  CL.book(f, 'm1', k(mon, '2026-11-16'), NOW, TZ);
+  assert.equal(ten.left, 10, 'the unlimited plan pays first; the 10-pack is untouched');
+  CL.cancel(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);
+  assert.equal(ten.left, 10, 'giving the seat back changes nothing');
+  const c = CL.creditsOf(f, 'm1', today);
+  assert.equal(c.unlimited, true); assert.equal(c.unlimitedUntil, '2026-11-30'); assert.equal(c.left, 10);
+  // after it expires, the counted packs take over
+  assert.equal(CL.hasUnlimited(f, 'm1', '2026-12-01'), false);
+  // an unlimited plan with nothing else: the waiting list is open to them too
+  CL.addCredits(f, 'm2', { unlimited: true }, NOW, TZ);
+  CL.book(f, 'a', k(tue, '2026-11-17'), NOW, TZ, { force: true }); CL.book(f, 'b', k(tue, '2026-11-17'), NOW, TZ, { force: true });
+  assert.equal(CL.book(f, 'm2', k(tue, '2026-11-17'), NOW, TZ).state, 'waiting');
+  CL.prune(f, '2027-06-01');
+  assert.ok(f.credits.m2?.some(x => x.unlimited), 'an unlimited plan without an end date is not pruned away');
+});

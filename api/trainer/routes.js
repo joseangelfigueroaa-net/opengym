@@ -1264,7 +1264,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const key = query(req, 'key');
       const o = asClassRunner(req, res, key); if (!o) return;
       const day = CL.dayIn(Date.now(), CL.tzOf(o.gym));
-      const who = uid => ({ id: uid, ...(personOf(uid) || { name: '?' }), misses: CL.missesOf(o.f, uid, day), ...(o.f.rules.useCredits ? { credits: CL.creditsLeft(o.f, uid, day) } : {}) });
+      const who = uid => ({ id: uid, ...(personOf(uid) || { name: '?' }), misses: CL.missesOf(o.f, uid, day), ...(o.f.rules.useCredits ? { credits: CL.creditsLeft(o.f, uid, day), unlimited: CL.hasUnlimited(o.f, uid, day) } : {}) });
       const ro = CL.roster(o.f, key, CL.tzOf(o.gym));
       const [s] = CL.timetable(o.f, { from: o.r.date, days: 1, now: Date.now(), tz: CL.tzOf(o.gym), names: personOf }).filter(x => x.key === key);
       json(res, 200, {
@@ -1347,7 +1347,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         if (!G.membersOf(db(), o.gym.id).some(m => m.userId === id)) return json(res, 404, { error: 'not a member of this gym' });
         return json(res, 200, { id, ...(personOf(id) || { name: '?' }), ...CL.creditsOf(f, id, day) });
       }
-      json(res, 200, { useCredits: !!f.rules.useCredits, members: G.membersOf(db(), o.gym.id).map(m => ({ id: m.userId, ...(personOf(m.userId) || { name: '?' }), left: CL.creditsLeft(f, m.userId, day) }))
+      json(res, 200, { useCredits: !!f.rules.useCredits, members: G.membersOf(db(), o.gym.id).map(m => ({ id: m.userId, ...(personOf(m.userId) || { name: '?' }), left: CL.creditsLeft(f, m.userId, day), unlimited: CL.hasUnlimited(f, m.userId, day) }))
         .sort((a, b) => a.name.localeCompare(b.name)) });
     },
 
@@ -1363,7 +1363,8 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         const moved = CL.refill(f, Date.now(), tz);          // someone passed over in line can now pay
         saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
         const en = inEnglish(id);
-        sendPush(id, { title: o.gym.name, body: (en ? `${k.n} class credits added to your account` : `Se cargaron ${k.n} créditos de clases a tu cuenta`), tag: 'credits', url: '#/classes' })?.catch?.(() => {});
+        sendPush(id, { title: o.gym.name, body: k.unlimited ? (en ? 'You now have unlimited classes' + (k.expires ? ' until ' + k.expires : '') : 'Ahora tienes clases ilimitadas' + (k.expires ? ' hasta el ' + k.expires.split('-').reverse().join('/') : ''))
+          : (en ? `${k.n} class credits added to your account` : `Se cargaron ${k.n} créditos de clases a tu cuenta`), tag: 'credits', url: '#/classes' })?.catch?.(() => {});
         json(res, 200, CL.creditsOf(f, id, CL.dayIn(Date.now(), tz)));
       } catch (e) { fail(res, e); }
     },

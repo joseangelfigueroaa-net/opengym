@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
-import { post, addDays, dayShort, dayLabel, creditsText } from '../lib/classes.js'
+import { post, addDays, dayShort, dayLabel, balanceText } from '../lib/classes.js'
 import { confirmSheet } from '../sheets.jsx'
 import { SessionCard, rosterSheet, bookSession, classSheet, packsSheet } from '../components/ClassParts.jsx'
 import Icon from '../components/Icon.jsx'
@@ -59,7 +59,7 @@ export default function Classes() {
   return <div>
     {head}
     {d.credits && <button className="card row between" style={{ width: '100%', gap: 10, textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }} onClick={() => packsSheet(d.credits)}>
-      <span><span className="small muted">{t('Class credits')}</span><b style={{ display: 'block', fontSize: 20 }}>{creditsText(d.credits.left)}</b></span>
+      <span><span className="small muted">{t('Class credits')}</span><b style={{ display: 'block', fontSize: 20 }}>{balanceText(d.credits)}</b></span>
       <Icon name="chevronRight" className="dim" /></button>}
     {d.member && (d.misses?.late || d.misses?.noshow) ? <div className="dim small" style={{ margin: '-4px 2px 10px' }}>
       {t('In the last 60 days: {0} late cancels and {1} no-shows.', d.misses.late, d.misses.noshow)}</div> : null}
