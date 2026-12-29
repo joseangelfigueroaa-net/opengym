@@ -16,6 +16,7 @@ import { startCadence } from './coach/cadence.js';
 import { trainerRoutes } from './trainer/routes.js';
 import * as trainer from './trainer/logic.js';
 import * as gym from './trainer/gym.js';
+import * as classes from './trainer/classes.js';
 import { createStore } from './lib/store.js';
 import { clientIp, createLimiter, crossSiteWrite } from './lib/security.js';
 import * as GG from './lib/google.js';
@@ -397,6 +398,9 @@ async function deleteAccount(u) {
     const rn = 'retention-' + safeId(g.id) + '.json', rf = files.read(rn, {});
     const open = (rf.episodes || []).find(e => e.userId === u.id && !e.end);
     if (open) { open.end = new Date().toISOString().slice(0, 10); open.outcome = 'left'; files.write(rn, rf); }
+    // their seats in classes still to come go to whoever waits; classes they taught lose their teacher
+    const cn = 'classes-' + safeId(g.id) + '.json', cf = files.read(cn, null);
+    if (cf) { classes.forgetMember(cf, u.id, Date.now(), classes.tzOf(g)); classes.forgetInstructor(cf, u.id); files.write(cn, cf); }
   }
   await Promise.all(names.map(n => files.remove(n)));
   for (const dir of ['content', 'photos']) await fs.promises.rm(path.join(DATA, dir, id), { recursive: true, force: true });

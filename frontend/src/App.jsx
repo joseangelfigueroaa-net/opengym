@@ -44,6 +44,8 @@ import ContentFeed from './views/ContentFeed.jsx'
 import Gym from './views/Gym.jsx'
 import GymJoin from './views/GymJoin.jsx'
 import GymChat from './views/GymChat.jsx'
+import Classes from './views/Classes.jsx'
+import GymClasses from './views/GymClasses.jsx'
 import { api } from './lib/api.js'
 import { applyAssignments } from './lib/trainer.js'
 import { todayISO } from './lib/format.js'
@@ -186,6 +188,9 @@ function Shell() {
               <Route path="/gym/join/:token" element={<GymJoin />} />
               <Route path="/gym/chat" element={<GymChat />} />
               <Route path="/gym/chat/:id" element={<GymChat />} />
+              {/* group classes: the timetable for everyone at a gym, and running it for the gym */}
+              <Route path="/classes" element={user?.gym ? <Classes /> : <Navigate to={home} replace />} />
+              <Route path="/gym/classes" element={owner || (user?.gym?.role === 'trainer' && (user.gym.perms || []).includes('classes')) ? <GymClasses /> : <Navigate to={home} replace />} />
               <Route path="/admin" element={user?.admin ? <Admin /> : <Navigate to="/home" replace />} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

@@ -7,7 +7,9 @@ const FIELDS = { sets: 'sets', reps: 'reps', 'minimum reps': 'minimum reps', sec
   speed: 'speed', weight: 'weight', rest: 'rest', kg: 'weight', pct: 'body fat', n: 'steps', h: 'hours slept',
   waist: 'waist', hip: 'hips', chest: 'chest', arm: 'arm', thigh: 'thigh',
   kcal: 'calories', protein: 'protein', carbs: 'carbs', fat: 'fat',
-  name: 'name', age: 'age', story: 'story', description: 'description', certifications: 'certifications', methods: 'methods' }
+  name: 'name', age: 'age',
+  'the class size': 'the class size', 'the duration': 'the duration', 'the weekday': 'the weekday',
+  openDays: 'the booking window', cancelHours: 'the cancellation window', maxActive: 'upcoming bookings per member', promoteHours: 'the waiting list cut-off', story: 'story', description: 'description', certifications: 'certifications', methods: 'methods' }
 const field = f => t(FIELDS[f] || f)
 
 const PATTERNS = [
@@ -23,6 +25,10 @@ const PATTERNS = [
   [/^up to (\d+) workouts at once$/, (m, n) => t('up to {0} workouts at once', n)],
   [/^messages are limited to (\d+) characters$/, (m, n) => t('messages are limited to {0} characters', n)],
   [/^(.+) is limited to (\d+) characters$/, (m, f, n) => t('{0} is limited to {1} characters', field(f), n)],
+  [/^bookings open (\d+) days before the class$/, (m, n) => t('bookings open {0} days before the class', n)],
+  [/^you can hold up to (\d+) upcoming classes at a time$/, (m, n) => t('you can hold up to {0} upcoming classes at a time', n)],
+  [/^a gym can have up to (\d+) classes$/, (m, n) => t('a gym can have up to {0} classes', n)],
+  [/^the timetable holds up to (\d+) classes a week$/, (m, n) => t('the timetable holds up to {0} classes a week', n)],
   [/^up to (\d+) (certifications|methods)$/, (m, n, f) => t('up to {0} {1}', n, field(f))],
 ]
 

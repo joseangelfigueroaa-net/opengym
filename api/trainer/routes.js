@@ -19,6 +19,7 @@ import * as G from './gym.js';
 import * as V from './visits.js';
 import * as RT from './retention.js';
 import * as AV from './avatars.js';
+import * as CL from './classes.js';
 import { createResearch } from './research.js';
 import { estimateMeal, prefetchMeal } from './nutrition.js';
 import { demoClient } from './demo.js';
@@ -39,6 +40,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
   const fail = (res, e) => {
     if (e instanceof T.TrainerError) return json(res, T.HTTP_FOR[e.code] || 400, { error: e.message, code: e.code });
     if (e instanceof G.GymError) return json(res, G.HTTP_FOR[e.code] || 400, { error: e.message, code: e.code });
+    if (e instanceof CL.ClassError) return json(res, CL.HTTP_FOR[e.code] || 400, { error: e.message, code: e.code });
     if (e instanceof R.RecordError || e instanceof C.ChatError || e instanceof K.ContentError || e instanceof A.AssignError || e instanceof P.ProfileError || e instanceof SOC.SocialError || e instanceof PH.PhotoError) return json(res, 400, { error: e.message });
     throw e;
   };
@@ -188,13 +190,62 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     }
     return { look: look.length, recovered: rec, trainers };
   };
+  /* Group classes (classes.js): one file per gym with the timetable, bookings and waiting lists. */
+  const classesName = gymId => 'classes-' + safe(gymId) + '.json';
+  const classesOf = gym => CL.ensureShape(load(classesName(gym.id)));
+  const saveClasses = (gym, f) => store(classesName(gym.id), f);
+  const isGymStaff = gym => uid => !!G.staffRow(db(), gym.id, uid);
+  const personOf = uid => { const u = userById(uid); return u ? { name: u.name, avatar: AV.versionOf(u) } : null; };
+  // "Spinning · mar 17 nov, 07:00", in the person's language
+  const sessionLabel = (f, key, gym, en) => {
+    try {
+      const r = CL.resolve(f, key, CL.tzOf(gym));
+      const d = new Date(r.start).toLocaleDateString(en ? 'en-GB' : 'es-VE', { timeZone: CL.tzOf(gym), weekday: 'short', day: 'numeric', month: 'short' });
+      return `${r.type.name} · ${d}, ${r.slot.time}`;
+    } catch { return ''; }
+  };
+  const tellMoved = (gym, f, moved) => {
+    for (const { userId, key } of moved) {
+      const en = inEnglish(userId), what = sessionLabel(f, key, gym, en);
+      sendPush(userId, { title: gym.name, body: (en ? `A seat opened up and it's yours: ${what}` : `Se liberó un cupo y es tuyo: ${what}`).slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
+    }
+  };
+  const tellOff = (gym, f, key, userIds, reason) => {
+    for (const userId of userIds) {
+      const en = inEnglish(userId), what = sessionLabel(f, key, gym, en);
+      sendPush(userId, { title: gym.name, body: ((en ? `Cancelled: ${what}` : `Clase cancelada: ${what}`) + (reason ? ' · ' + reason : '')).slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
+    }
+  };
+  // The gym a person books classes at: members only (staff teach, they don't book).
+  const memberGym = user => { const m = G.memberRow(db(), user.id); return m ? G.gymById(db(), m.gymId) : null; };
+  // Anyone at the gym (owner, staff, member) may read its timetable.
+  const anyGym = user => gymOf(user);
+  // Who may see one session's list and mark attendance: whoever runs classes, and its own teacher.
+  const asClassRunner = (req, res, key) => {
+    const user = signedIn(req, res); if (!user) return null;
+    const gym = gymOf(user);
+    if (!gym) { json(res, 403, { error: 'you cannot do this at the gym' }); return null; }
+    const f = classesOf(gym);
+    let r = null;
+    if (key) { try { r = CL.resolve(f, key, CL.tzOf(gym)); } catch (e) { fail(res, e); return null; } }
+    const runs = !!G.gymFor(db(), user, 'classes');
+    if (!runs && !(r && r.instructorId === user.id)) { json(res, 403, { error: 'you cannot do this at the gym' }); return null; }
+    return { user, gym, f, r, runs };
+  };
+  const classSetup = (gym, f) => ({
+    tz: CL.tzOf(gym), rules: f.rules, types: f.types, slots: f.slots,
+    staff: G.staffOf(db(), gym.id).map(s => ({ id: s.userId, ...(personOf(s.userId) || { name: '?' }) }))
+  });
   // Once a day per gym, the retention history moves on even if nobody opens the panel; on
   // Mondays from 13:00 UTC (9:00 in Caracas) the week's summary goes out, once.
   const gymSweep = () => {
     const now = new Date(), day = now.toISOString().slice(0, 10);
     for (const gym of db().gyms || []) {
       try {
-        if (gym.retentionDay !== day) { gymView(gym, null); gym.retentionDay = day; saveDb(); }
+        if (gym.retentionDay !== day) {
+          gymView(gym, null); gym.retentionDay = day; saveDb();
+          const cf = load(classesName(gym.id)); if (cf.sessions && CL.prune(cf, day)) store(classesName(gym.id), cf);
+        }
         if (now.getUTCDay() === 1 && now.getUTCHours() >= 13 && gym.digestDay !== day) { gym.digestDay = day; saveDb(); gymDigest(gym); }
       } catch (e) { console.error('gym sweep skipped', gym.id, e.message); }
     }
@@ -947,8 +998,10 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     'POST /api/gym/staff/remove': async (req, res) => {
       const o = asOwner(req, res); if (!o) return;
       const body = await readBody(req);
-      try { G.removeStaff(db(), o.gym, String(body.id || '')); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
-      catch (e) { fail(res, e); }
+      try { G.removeStaff(db(), o.gym, String(body.id || '')); saveDb(); }
+      catch (e) { return fail(res, e); }
+      const cf = classesOf(o.gym); if (CL.forgetInstructor(cf, String(body.id || ''))) saveClasses(o.gym, cf);
+      json(res, 200, gymView(o.gym, o.user));
     },
 
     'POST /api/gym/shift': async (req, res) => {
@@ -985,6 +1038,9 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       // their attendance goes with them; an open retention episode closes as "left"
       const vf = load(visitsName(m.gymId)); if (V.forget(vf, user.id)) store(visitsName(m.gymId), vf);
       const rf = load(retentionName(m.gymId)); if (RT.forget(rf, user.id, today())) store(retentionName(m.gymId), rf);
+      // their seats in classes still to come go to whoever is waiting
+      const g = G.gymById(db(), m.gymId);
+      if (g) { const cf = classesOf(g); const moved = CL.forgetMember(cf, user.id, Date.now(), CL.tzOf(g)); saveClasses(g, cf); tellMoved(g, cf, moved); }
       json(res, 200, { ok: true });
     },
 
@@ -1026,6 +1082,208 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       if (body.present === false) { const l = V.visitsOf(vf, id); if (l.includes(day)) { vf.days[id] = l.filter(d => d !== day); store(visitsName(o.gym.id), vf); } }
       else if (V.addVisit(vf, id, day)) store(visitsName(o.gym.id), vf);
       json(res, 200, gymView(o.gym, o.user, day));
+    },
+
+    /* ------------------------------ group classes ------------------------------ */
+
+    // The timetable from `from` for `days` days, with the viewer's own seat or place in line.
+    'GET /api/classes': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = anyGym(user);
+      if (!gym) return json(res, 200, { gym: null, sessions: [] });
+      const f = classesOf(gym), tz = CL.tzOf(gym), now = Date.now();
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(query(req, 'from') || '') ? query(req, 'from') : CL.dayIn(now, tz);
+      const days = Math.min(31, Math.max(1, +query(req, 'days') || 7));
+      const member = !!G.memberRow(db(), user.id);
+      json(res, 200, {
+        gym: { id: gym.id, name: gym.name, tz }, today: CL.dayIn(now, tz), rules: f.rules, member,
+        manage: !!G.gymFor(db(), user, 'classes'),
+        misses: member ? CL.missesOf(f, user.id, CL.dayIn(now, tz)) : null,
+        active: member ? CL.activeCount(f, user.id, now, tz) : 0,
+        sessions: CL.timetable(f, { from, days, now, tz, viewer: user.id, names: personOf, instructor: query(req, 'mine') ? user.id : null })
+      });
+    },
+
+    'POST /api/classes/book': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = memberGym(user);
+      if (!gym) return json(res, 403, { error: 'only members of the gym can book classes' });
+      const body = await readBody(req);
+      const f = classesOf(gym);
+      try { const r = CL.book(f, user.id, String(body.key || ''), Date.now(), CL.tzOf(gym)); saveClasses(gym, f); json(res, 200, r); }
+      catch (e) { fail(res, e); }
+    },
+
+    'POST /api/classes/cancel': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = memberGym(user);
+      if (!gym) return json(res, 403, { error: 'only members of the gym can book classes' });
+      const body = await readBody(req);
+      const f = classesOf(gym), key = String(body.key || '');
+      try {
+        const r = CL.cancel(f, user.id, key, Date.now(), CL.tzOf(gym));
+        saveClasses(gym, f);
+        tellMoved(gym, f, r.moved.map(userId => ({ userId, key })));
+        json(res, 200, { late: r.late });
+      } catch (e) { fail(res, e); }
+    },
+
+    // A teacher's public profile, for anyone at the gym: who they are and what they teach.
+    'GET /api/gym/instructor': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = anyGym(user), id = String(query(req, 'id') || '');
+      const u = gym && G.staffRow(db(), gym.id, id) && userById(id);
+      if (!u) return json(res, 404, { error: 'no such instructor' });
+      const f = classesOf(gym);
+      const teaches = f.slots.filter(s => s.instructorId === id).map(s => ({ name: f.types.find(x => x.id === s.typeId)?.name || '', weekday: s.weekday, time: s.time }))
+        .filter(x => x.name).sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) || a.time.localeCompare(b.time));
+      json(res, 200, { id: u.id, name: u.name, avatar: AV.versionOf(u), profile: P.publicProfile(u), teaches });
+    },
+
+    // What the gym set up: classes, the weekly timetable, the rules, who can teach.
+    'GET /api/gym/classes': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      json(res, 200, classSetup(o.gym, classesOf(o.gym)));
+    },
+
+    'POST /api/gym/classes/type': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym);
+      try {
+        CL.saveType(f, body);
+        const moved = CL.refill(f, Date.now(), CL.tzOf(o.gym));     // a bigger class lets people in
+        saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        json(res, 200, classSetup(o.gym, f));
+      } catch (e) { fail(res, e); }
+    },
+
+    'POST /api/gym/classes/type/delete': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym);
+      try { CL.deleteType(f, String(body.id || '')); saveClasses(o.gym, f); json(res, 200, classSetup(o.gym, f)); }
+      catch (e) { fail(res, e); }
+    },
+
+    'POST /api/gym/classes/slot': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
+      try {
+        CL.saveSlot(f, body, isGymStaff(o.gym), CL.dayIn(Date.now(), tz));
+        const moved = CL.refill(f, Date.now(), tz);
+        saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        json(res, 200, classSetup(o.gym, f));
+      } catch (e) { fail(res, e); }
+    },
+
+    // Off the timetable: whoever held a seat or waited for one still to come is told.
+    'POST /api/gym/classes/slot/delete': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
+      try {
+        const id = String(body.id || '');
+        const before = JSON.parse(JSON.stringify(f));           // to name the sessions once they are gone
+        const told = CL.deleteSlot(f, id, Date.now(), tz);
+        saveClasses(o.gym, f);
+        for (const { userId, date } of told) {
+          const en = inEnglish(userId), what = sessionLabel(before, id + '@' + date, o.gym, en);
+          sendPush(userId, { title: o.gym.name, body: (en ? `Cancelled: ${what}` : `Clase cancelada: ${what}`).slice(0, 160), tag: 'class-' + id + '@' + date, url: '#/classes' })?.catch?.(() => {});
+        }
+        json(res, 200, classSetup(o.gym, f));
+      } catch (e) { fail(res, e); }
+    },
+
+    'POST /api/gym/classes/rules': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym);
+      try { CL.setRules(f, body); saveClasses(o.gym, f); json(res, 200, classSetup(o.gym, f)); }
+      catch (e) { fail(res, e); }
+    },
+
+    // One session's list: seats in booking order, then the waiting list, with each person's misses.
+    'GET /api/gym/classes/roster': async (req, res) => {
+      const key = query(req, 'key');
+      const o = asClassRunner(req, res, key); if (!o) return;
+      const day = CL.dayIn(Date.now(), CL.tzOf(o.gym));
+      const who = uid => ({ id: uid, ...(personOf(uid) || { name: '?' }), misses: CL.missesOf(o.f, uid, day) });
+      const ro = CL.roster(o.f, key, CL.tzOf(o.gym));
+      const [s] = CL.timetable(o.f, { from: o.r.date, days: 1, now: Date.now(), tz: CL.tzOf(o.gym), names: personOf }).filter(x => x.key === key);
+      json(res, 200, {
+        session: s, manage: o.runs,
+        booked: ro.booked.map(b => ({ ...who(b.userId), state: b.state, at: b.at, from: b.from })),
+        waiting: ro.waiting.map(w => ({ ...who(w.userId), at: w.at })),
+        members: o.runs ? G.membersOf(db(), o.gym.id).map(m => ({ id: m.userId, name: userById(m.userId)?.name || '?' })) : []
+      });
+    },
+
+    // Came or didn't. Coming in to a class counts as coming in to the gym that day.
+    'POST /api/gym/classes/attend': async (req, res) => {
+      const body = await readBody(req);
+      const key = String(body.key || '');
+      const o = asClassRunner(req, res, key); if (!o) return;
+      const id = String(body.id || '');
+      try {
+        CL.mark(o.f, key, id, String(body.state || ''), CL.tzOf(o.gym));
+        saveClasses(o.gym, o.f);
+        if (body.state === 'attended' && G.membersOf(db(), o.gym.id).some(m => m.userId === id)) {
+          const vf = load(visitsName(o.gym.id)); if (V.addVisit(vf, id, o.r.date)) store(visitsName(o.gym.id), vf);
+        }
+        json(res, 200, { ok: true });
+      } catch (e) { fail(res, e); }
+    },
+
+    // The desk books a member in (no booking window, no limit; a full class puts them in line).
+    'POST /api/gym/classes/add': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const id = String(body.id || ''), key = String(body.key || '');
+      if (!G.membersOf(db(), o.gym.id).some(m => m.userId === id)) return json(res, 404, { error: 'not a member of this gym' });
+      const f = classesOf(o.gym);
+      try { const r = CL.book(f, id, key, Date.now(), CL.tzOf(o.gym), { force: true, by: o.user.id }); saveClasses(o.gym, f); json(res, 200, r); }
+      catch (e) { fail(res, e); }
+    },
+
+    // The gym takes someone off a class (a seat or the waiting list); never counted as a late cancel.
+    'POST /api/gym/classes/remove': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const id = String(body.id || ''), key = String(body.key || '');
+      const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
+      try {
+        const r = CL.resolve(f, key, tz), s = f.sessions[key];
+        if (!s || !(s.booked.some(b => b.userId === id) || s.waiting.some(w => w.userId === id))) return json(res, 404, { error: 'this person has no seat in this class' });
+        s.booked = s.booked.filter(b => b.userId !== id); s.waiting = s.waiting.filter(w => w.userId !== id);
+        const moved = r.start > Date.now() ? CL.refill(f, Date.now(), tz).filter(m => m.key === key) : [];
+        saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        json(res, 200, { ok: true });
+      } catch (e) { fail(res, e); }
+    },
+
+    // Calls off one session (with a reason everyone booked hears) or brings it back.
+    'POST /api/gym/classes/session/cancel': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym), key = String(body.key || '');
+      try {
+        const { told, moved } = CL.cancelSession(f, key, Date.now(), CL.tzOf(o.gym), { reason: body.reason, restore: !!body.restore });
+        saveClasses(o.gym, f);
+        tellOff(o.gym, f, key, told, String(body.reason || '').trim().slice(0, 140));
+        tellMoved(o.gym, f, moved.map(userId => ({ userId, key })));
+        json(res, 200, { ok: true });
+      } catch (e) { fail(res, e); }
+    },
+
+    // Someone else teaches this one session.
+    'POST /api/gym/classes/session/instructor': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const f = classesOf(o.gym);
+      try { CL.setSessionInstructor(f, String(body.key || ''), body.id ? String(body.id) : null, isGymStaff(o.gym), CL.tzOf(o.gym)); saveClasses(o.gym, f); json(res, 200, { ok: true }); }
+      catch (e) { fail(res, e); }
     },
 
     /* ------------------------------ owner tools ------------------------------ */

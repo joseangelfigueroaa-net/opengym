@@ -9,7 +9,7 @@ import Icon from './Icon.jsx'
 
 // Two tab bars, one per role (Trainnery). A trainer works with clients: Clients, Chat, Content,
 // Knowledge, Profile (Settings opens from there). A client trains and logs: Today, Log, Start, Progress, and Chat when they have a
-// trainer (Exercises otherwise). Plan and the exercise library stay one tap away from Today.
+// trainer (otherwise Classes for a gym member, Exercises for everyone else; a member with a trainer reaches Classes from Today). Plan and the exercise library stay one tap away from Today.
 export default function TabBar({ onStart }) {
   const nav = useNavigate()
   const loc = useLocation()
@@ -34,6 +34,7 @@ export default function TabBar({ onStart }) {
   if (owner && !isTrainer) return (
     <nav id="tabbar" aria-label={t('Sections')}>
       <Tab on={path === '/gym'} icon="dumbbell" to="/gym" label={t('Gym')} />
+      <Tab on={path.startsWith('/gym/classes') || path === '/classes'} icon="calendar" to="/gym/classes" label={t('Classes')} />
       <Tab on={path.startsWith('/trainer/content')} icon="library" to="/trainer/content" label={t('Content')} />
       <Tab on={path.startsWith('/knowledge')} icon="lightbulb" to="/knowledge" label={t('Knowledge')} />
       <Tab on={path === '/settings' || path === '/admin'} icon="gear" to="/settings" label={t('Settings')} />
@@ -79,7 +80,9 @@ export default function TabBar({ onStart }) {
       <Tab on={cur === 'stats' || cur === 'history'} icon="chart" to="/stats" label={t('Progress')} />
       {trainer
         ? <Tab on={cur === 'chat'} icon="chat" to="/chat" label={t('Chat')} badge={unread} />
-        : <Tab on={cur === 'library'} icon="list" to="/library" label={t('Exercises')} />}
+        : user?.gym?.role === 'member'
+          ? <Tab on={cur === 'classes'} icon="calendar" to="/classes" label={t('Classes')} />
+          : <Tab on={cur === 'library'} icon="list" to="/library" label={t('Exercises')} />}
     </nav>
   )
 }

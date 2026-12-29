@@ -1,0 +1,33 @@
+// Group classes (Trainnery): the vocabulary the class screens share. Every rule — seats, the
+// waiting list, the booking window, late cancels — lives on the server (api/trainer/classes.js).
+import { api } from './api.js'
+import { t, dateLocale } from './i18n.js'
+
+export const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body || {}) })
+
+// Monday first, the way a gym's week is printed on the wall. Values are JS weekdays (0 = Sunday).
+export const WEEKDAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']]
+export const weekdayName = n => t((WEEKDAYS.find(w => w[0] === n) || WEEKDAYS[0])[1])
+
+export const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const utcDate = iso => new Date(iso + 'T12:00:00Z')
+/** "Tuesday 17 November", in the app's language. */
+export const dayLong = iso => utcDate(iso).toLocaleDateString(dateLocale(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
+/** "Tue 17" for the day strip. */
+export const dayShort = iso => ({
+  wd: utcDate(iso).toLocaleDateString(dateLocale(), { timeZone: 'UTC', weekday: 'short' }).replace('.', ''),
+  n: utcDate(iso).getUTCDate()
+})
+export const dayLabel = (iso, today) => iso === today ? t('Today') : iso === addDays(today, 1) ? t('Tomorrow') : dayLong(iso)
+
+/** How full a class is, in words a member reads at a glance. */
+export function seatsText(s) {
+  const free = Math.max(0, s.cap - s.taken)
+  if (s.cancelled) return t('Cancelled')
+  if (free === 0) return s.waiting ? (s.waiting === 1 ? t('Full · 1 waiting') : t('Full · {0} waiting', s.waiting)) : t('Full')
+  return free === 1 ? t('1 seat left of {0}', s.cap) : t('{0} seats left of {1}', free, s.cap)
+}
+export const isFull = s => s.taken >= s.cap
+
+/** What the server said, as a toast once a booking went through. */
+export const bookedText = r => r.state === 'booked' ? t('Seat booked') : t('You are number {0} on the waiting list', r.position)

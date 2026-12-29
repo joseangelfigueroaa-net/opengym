@@ -44,7 +44,8 @@ const progressTags = (p, all) => [p?.trend && TRENDS[p.trend], p?.plan && (all |
 const STAFF_PERMS = [
   ['members', 'See every member and their activity'],
   ['assign', 'Assign and move members between trainers'],
-  ['content', 'Publish content for the whole gym']
+  ['content', 'Publish content for the whole gym'],
+  ['classes', 'Run the group classes: timetable, lists and attendance']
 ]
 const MEMBER_PERMS = [['content', 'See the gym’s content']]
 const permText = (kind, perms) => {
@@ -303,6 +304,7 @@ export default function Gym() {
       <div style={{ flex: 1, marginLeft: 10, minWidth: 0 }}><h1 style={{ margin: 0 }} className="capitalize">{d.gym.name}</h1>
         <div className="sub">{t('{0} plan · {1} members · {2} trainers', t(GYM_PLAN[d.gym.plan] || d.gym.plan), d.members.length, d.trainers.length)}</div></div>
       <div className="row" style={{ gap: 8 }}>
+        {(isOwner || (d.me?.perms || []).includes('classes')) && <button className="iconbtn" onClick={() => nav('/gym/classes')} aria-label={t('Classes')}><Icon name="calendar" /></button>}
         {canPublish && <button className="iconbtn" onClick={() => nav('/trainer/content')} aria-label={t('Gym content')}><Icon name="library" /></button>}
       </div>
     </div>

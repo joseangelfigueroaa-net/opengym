@@ -10,7 +10,8 @@
  *
  * Permissions are chosen when the gym sends the invite and can be changed later by the owner:
  *   staff:   content (publish to the whole gym), members (see every member and their activity),
- *            assign (assign and move members between trainers)
+ *            assign (assign and move members between trainers), classes (run the group classes:
+ *            timetable, lists, attendance)
  *   members: content (see the gym's own posts)
  * A trainer's clients at the gym are the gym's members (links[].viaGym): the gym pays for them.
  * A trainer's clients from outside the gym stay on the trainer's own plan, out of the gym's sight.
@@ -32,7 +33,7 @@ export const GYM_PLANS = {
   chain: { members: 5000, trainers: 100 }
 };
 export const SHIFTS = ['morning', 'afternoon', 'evening'];
-export const STAFF_PERMS = ['content', 'members', 'assign'];
+export const STAFF_PERMS = ['content', 'members', 'assign', 'classes'];
 export const MEMBER_PERMS = ['content'];
 const DEFAULT_PERMS = { trainer: [], member: ['content'] };
 // How many of the gym's members one trainer can carry (their own clients are on their own plan).

@@ -65,6 +65,8 @@ export default function Trainer() {
       <div style={{ flex: 1, marginLeft: 10 }}><h1 style={{ margin: 0 }}>{t('Your clients')}</h1>
         <div className="sub">{d ? (d.gym ? t('{0} from {1}', d.seats.gym, d.gym.name) + ' · ' : '') + t('{0} of {1} own clients on your {2} plan', d.seats.clients + d.seats.open, d.seats.limit, PLAN[d.seats.plan]) : t('Loading…')}</div></div>
       <div className="row" style={{ gap: 8 }}>
+        {/* a trainer at a gym sees its classes: the ones they teach open their list */}
+        {user?.gym && user.gym.role !== 'member' && <button className="iconbtn" onClick={() => nav('/classes')} aria-label={t('Classes')}><Icon name="calendar" /></button>}
       </div>
     </div>
 
