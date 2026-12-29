@@ -216,6 +216,34 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       sendPush(userId, { title: gym.name, body: ((en ? `Cancelled: ${what}` : `Clase cancelada: ${what}`) + (reason ? ' · ' + reason : '')).slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
     }
   };
+  // A standing booking went through on its own; or the class is about to start.
+  const tellBooked = (gym, f, made) => {
+    for (const { userId, key, state, position } of made) {
+      const en = inEnglish(userId), what = sessionLabel(f, key, gym, en);
+      const body = state === 'booked' ? (en ? `Booked for you: ${what}` : `Te reservamos: ${what}`)
+        : (en ? `${what} is full: you are number ${position} on the waiting list` : `${what} está llena: eres el número ${position} en la lista de espera`);
+      sendPush(userId, { title: gym.name, body: body.slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
+    }
+  };
+  const tellSoon = (gym, f, due) => {
+    for (const { userId, key } of due) {
+      const en = inEnglish(userId);
+      let room = ''; try { room = CL.resolve(f, key, CL.tzOf(gym)).room; } catch { /* gone */ }
+      const what = sessionLabel(f, key, gym, en) + (room ? ' · ' + room : '');
+      sendPush(userId, { title: gym.name, body: (en ? `Your class is coming up: ${what}` : `Tu clase se acerca: ${what}`).slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
+    }
+  };
+  // Every sweep: standing bookings for what just opened, and reminders for what starts soon.
+  const classSweep = gym => {
+    const cf = load(classesName(gym.id));
+    if (!cf.slots?.length) return;
+    CL.ensureShape(cf);
+    const now = Date.now(), tz = CL.tzOf(gym);
+    const made = CL.autoBook(cf, now, tz), due = CL.dueReminders(cf, now, tz);
+    if (!made.length && !due.length) return;
+    store(classesName(gym.id), cf);
+    tellBooked(gym, cf, made); tellSoon(gym, cf, due);
+  };
   // The gym a person books classes at: members only (staff teach, they don't book).
   const memberGym = user => { const m = G.memberRow(db(), user.id); return m ? G.gymById(db(), m.gymId) : null; };
   // Anyone at the gym (owner, staff, member) may read its timetable.
@@ -248,6 +276,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         }
         if (now.getUTCDay() === 1 && now.getUTCHours() >= 13 && gym.digestDay !== day) { gym.digestDay = day; saveDb(); gymDigest(gym); }
       } catch (e) { console.error('gym sweep skipped', gym.id, e.message); }
+      try { classSweep(gym); } catch (e) { console.error('class sweep skipped', gym.id, e.message); }
     }
   };
   setTimeout(gymSweep, 60000).unref?.();
@@ -1100,6 +1129,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         manage: !!G.gymFor(db(), user, 'classes'),
         misses: member ? CL.missesOf(f, user.id, CL.dayIn(now, tz)) : null,
         active: member ? CL.activeCount(f, user.id, now, tz) : 0,
+        credits: member && f.rules.useCredits ? CL.creditsOf(f, user.id, CL.dayIn(now, tz)) : null,
         sessions: CL.timetable(f, { from, days, now, tz, viewer: user.id, names: personOf, instructor: query(req, 'mine') ? user.id : null })
       });
     },
@@ -1110,8 +1140,33 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       if (!gym) return json(res, 403, { error: 'only members of the gym can book classes' });
       const body = await readBody(req);
       const f = classesOf(gym);
-      try { const r = CL.book(f, user.id, String(body.key || ''), Date.now(), CL.tzOf(gym)); saveClasses(gym, f); json(res, 200, r); }
+      try { const r = CL.book(f, user.id, String(body.key || ''), Date.now(), CL.tzOf(gym), { spot: body.spot ?? null }); saveClasses(gym, f); json(res, 200, r); }
       catch (e) { fail(res, e); }
+    },
+
+    // Another free spot (bike, mat) in a class the member holds a seat in.
+    'POST /api/classes/spot': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = memberGym(user);
+      if (!gym) return json(res, 403, { error: 'only members of the gym can book classes' });
+      const body = await readBody(req);
+      const f = classesOf(gym);
+      try { const spot = CL.moveSpot(f, user.id, String(body.key || ''), body.spot, Date.now(), CL.tzOf(gym)); saveClasses(gym, f); json(res, 200, { spot }); }
+      catch (e) { fail(res, e); }
+    },
+
+    // "Every week": a standing booking for one slot of the timetable, on or off.
+    'POST /api/classes/standing': async (req, res) => {
+      const user = signedIn(req, res); if (!user) return;
+      const gym = memberGym(user);
+      if (!gym) return json(res, 403, { error: 'only members of the gym can book classes' });
+      const body = await readBody(req);
+      const f = classesOf(gym);
+      try {
+        const made = CL.setStanding(f, user.id, String(body.slotId || ''), !!body.on, Date.now(), CL.tzOf(gym));
+        saveClasses(gym, f);
+        json(res, 200, { made: made.map(m => ({ key: m.key, state: m.state, position: m.position || null })) });
+      } catch (e) { fail(res, e); }
     },
 
     'POST /api/classes/cancel': async (req, res) => {
@@ -1209,12 +1264,12 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const key = query(req, 'key');
       const o = asClassRunner(req, res, key); if (!o) return;
       const day = CL.dayIn(Date.now(), CL.tzOf(o.gym));
-      const who = uid => ({ id: uid, ...(personOf(uid) || { name: '?' }), misses: CL.missesOf(o.f, uid, day) });
+      const who = uid => ({ id: uid, ...(personOf(uid) || { name: '?' }), misses: CL.missesOf(o.f, uid, day), ...(o.f.rules.useCredits ? { credits: CL.creditsLeft(o.f, uid, day) } : {}) });
       const ro = CL.roster(o.f, key, CL.tzOf(o.gym));
       const [s] = CL.timetable(o.f, { from: o.r.date, days: 1, now: Date.now(), tz: CL.tzOf(o.gym), names: personOf }).filter(x => x.key === key);
       json(res, 200, {
         session: s, manage: o.runs,
-        booked: ro.booked.map(b => ({ ...who(b.userId), state: b.state, at: b.at, from: b.from })),
+        booked: ro.booked.map(b => ({ ...who(b.userId), state: b.state, at: b.at, from: b.from, spot: b.spot, unpaid: b.unpaid })),
         waiting: ro.waiting.map(w => ({ ...who(w.userId), at: w.at })),
         members: o.runs ? G.membersOf(db(), o.gym.id).map(m => ({ id: m.userId, name: userById(m.userId)?.name || '?' })) : []
       });
@@ -1254,11 +1309,8 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const id = String(body.id || ''), key = String(body.key || '');
       const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
       try {
-        const r = CL.resolve(f, key, tz), s = f.sessions[key];
-        if (!s || !(s.booked.some(b => b.userId === id) || s.waiting.some(w => w.userId === id))) return json(res, 404, { error: 'this person has no seat in this class' });
-        s.booked = s.booked.filter(b => b.userId !== id); s.waiting = s.waiting.filter(w => w.userId !== id);
-        const moved = r.start > Date.now() ? CL.refill(f, Date.now(), tz).filter(m => m.key === key) : [];
-        saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        const moved = CL.removeFrom(f, key, id, Date.now(), tz);
+        saveClasses(o.gym, f); tellMoved(o.gym, f, moved.map(userId => ({ userId, key })));
         json(res, 200, { ok: true });
       } catch (e) { fail(res, e); }
     },
@@ -1283,6 +1335,44 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const body = await readBody(req);
       const f = classesOf(o.gym);
       try { CL.setSessionInstructor(f, String(body.key || ''), body.id ? String(body.id) : null, isGymStaff(o.gym), CL.tzOf(o.gym)); saveClasses(o.gym, f); json(res, 200, { ok: true }); }
+      catch (e) { fail(res, e); }
+    },
+
+    // Class packs: every member's balance, or one member's packs (?id=).
+    'GET /api/gym/classes/credits': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const f = classesOf(o.gym), day = CL.dayIn(Date.now(), CL.tzOf(o.gym));
+      const id = String(query(req, 'id') || '');
+      if (id) {
+        if (!G.membersOf(db(), o.gym.id).some(m => m.userId === id)) return json(res, 404, { error: 'not a member of this gym' });
+        return json(res, 200, { id, ...(personOf(id) || { name: '?' }), ...CL.creditsOf(f, id, day) });
+      }
+      json(res, 200, { useCredits: !!f.rules.useCredits, members: G.membersOf(db(), o.gym.id).map(m => ({ id: m.userId, ...(personOf(m.userId) || { name: '?' }), left: CL.creditsLeft(f, m.userId, day) }))
+        .sort((a, b) => a.name.localeCompare(b.name)) });
+    },
+
+    // The desk loads a pack it sold (nothing is charged in the app), or takes one away.
+    'POST /api/gym/classes/credits': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const id = String(body.id || '');
+      if (!G.membersOf(db(), o.gym.id).some(m => m.userId === id)) return json(res, 404, { error: 'not a member of this gym' });
+      const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
+      try {
+        const k = CL.addCredits(f, id, body, Date.now(), tz, o.user.id);
+        const moved = CL.refill(f, Date.now(), tz);          // someone passed over in line can now pay
+        saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        const en = inEnglish(id);
+        sendPush(id, { title: o.gym.name, body: (en ? `${k.n} class credits added to your account` : `Se cargaron ${k.n} créditos de clases a tu cuenta`), tag: 'credits', url: '#/classes' })?.catch?.(() => {});
+        json(res, 200, CL.creditsOf(f, id, CL.dayIn(Date.now(), tz)));
+      } catch (e) { fail(res, e); }
+    },
+    'POST /api/gym/classes/credits/delete': async (req, res) => {
+      const o = asGym(req, res, 'classes'); if (!o) return;
+      const body = await readBody(req);
+      const id = String(body.id || '');
+      const f = classesOf(o.gym);
+      try { CL.deleteCredits(f, id, String(body.pack || '')); saveClasses(o.gym, f); json(res, 200, CL.creditsOf(f, id, CL.dayIn(Date.now(), CL.tzOf(o.gym)))); }
       catch (e) { fail(res, e); }
     },
 

@@ -152,3 +152,122 @@ test('old and untouched sessions are pruned', () => {
   assert.equal(CL.prune(f, '2026-11-16'), true);
   assert.deepEqual(Object.keys(f.sessions), [k(tue, '2026-11-17')]);
 });
+
+/* ---------------- phase 2: packs, spots, standing bookings, reminders ---------------- */
+
+test('class packs: a seat costs credits, given back in time, kept on a late cancel', () => {
+  const { f, tue, mon, k } = setup({ useCredits: 1 });
+  const today = '2026-11-16';
+  assert.equal(code(() => CL.book(f, 'm1', k(tue, '2026-11-17'), NOW, TZ)), 'credits', 'no pack, no seat');
+  assert.equal(code(() => CL.addCredits(f, 'm1', { n: 0 }, NOW, TZ)), 'bad');
+  assert.equal(code(() => CL.addCredits(f, 'm1', { n: 2, expires: '2026-11-01' }, NOW, TZ)), 'bad', 'not already expired');
+  const later = CL.addCredits(f, 'm1', { n: 5 }, NOW, TZ, 'owner');
+  const soon = CL.addCredits(f, 'm1', { n: 1, expires: '2026-11-30' }, NOW, TZ, 'owner');
+  assert.equal(CL.creditsLeft(f, 'm1', today), 6);
+  CL.book(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);
+  assert.equal(soon.left, 0, 'the pack that runs out first goes first');
+  assert.equal(CL.creditsLeft(f, 'm1', today), 5);
+  CL.cancel(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);                    // 21 h ahead: in time
+  assert.equal(soon.left, 1, 'given back to the pack it came from');
+  CL.book(f, 'm1', k(mon, '2026-11-16'), NOW + 7 * H, TZ);               // 1 h before: late if cancelled
+  assert.equal(CL.cancel(f, 'm1', k(mon, '2026-11-16'), NOW + 7 * H, TZ).late, true);
+  assert.equal(CL.creditsLeft(f, 'm1', today), 5, 'a late cancel keeps the credit');
+  CL.book(f, 'm1', k(mon, '2026-11-16'), NOW + 7 * H, TZ);
+  assert.equal(CL.creditsLeft(f, 'm1', today), 5, 'booking again after a late cancel is not charged twice');
+  // the class's own cost, a free class, expiry
+  CL.saveType(f, { id: f.types[1].id, name: 'Yoga', minutes: 60, cap: 10, cost: 0 });
+  assert.equal(CL.timetable(f, { from: '2026-11-23', days: 1, now: NOW, tz: TZ })[0].cost, 0);
+  assert.equal(soon.left, 0, 'the yoga seat came out of the pack that runs out first');
+  CL.addCredits(f, 'm1', { n: 2, expires: '2026-11-30' }, NOW, TZ);
+  assert.equal(CL.creditsLeft(f, 'm1', '2026-12-01'), 5, 'a November pack is gone in December');
+  assert.equal(later.left, 5);
+  CL.deleteCredits(f, 'm1', soon.id);
+  assert.equal(CL.creditsOf(f, 'm1', today).packs.length, 2, 'the deleted one is gone, the other two stay');
+  assert.equal(code(() => CL.deleteCredits(f, 'm1', 'nope')), 'invalid');
+});
+
+test('class packs: the waiting list costs nothing until it is a seat; someone with no credits is passed over', () => {
+  const { f, tue, k } = setup({ useCredits: 1 });
+  const key = k(tue, '2026-11-17'), today = '2026-11-16';
+  for (const u of ['a', 'b', 'c', 'd']) CL.addCredits(f, u, { n: 1 }, NOW, TZ);
+  CL.book(f, 'a', key, NOW, TZ); CL.book(f, 'b', key, NOW, TZ);
+  CL.book(f, 'c', key, NOW, TZ); CL.book(f, 'd', key, NOW, TZ);           // c, d wait
+  assert.equal(CL.creditsLeft(f, 'c', today), 1, 'waiting costs nothing');
+  assert.equal(code(() => CL.book(f, 'e', key, NOW, TZ)), 'credits', 'no credits, no place in line either');
+  f.credits.c[0].left = 0;                                               // c spent theirs elsewhere
+  const r = CL.cancel(f, 'a', key, NOW, TZ);
+  assert.deepEqual(r.moved, ['d'], 'c is passed over, d gets the seat');
+  assert.deepEqual(f.sessions[key].waiting.map(w => w.userId), ['c'], 'c stays in line');
+  assert.equal(CL.creditsLeft(f, 'd', today), 0);
+  // the desk books without credits; the gym calling the class off gives credits back, restoring charges again
+  const add = CL.book(f, 'x', key, NOW, TZ, { force: true });
+  assert.equal(add.state, 'waiting');
+  CL.cancelSession(f, key, NOW, TZ);
+  assert.equal(CL.creditsLeft(f, 'b', today), 1);
+  CL.cancelSession(f, key, NOW, TZ, { restore: true });
+  assert.equal(CL.creditsLeft(f, 'b', today), 0);
+  CL.removeFrom(f, key, 'b', NOW, TZ);
+  assert.equal(CL.creditsLeft(f, 'b', today), 1, 'taken off by the gym: paid back');
+});
+
+test('spots: a member picks one, the waiting list gets the lowest free one, and spots can be swapped', () => {
+  const { f, spin, tue, k } = setup();
+  CL.saveType(f, { id: spin.id, name: 'Spinning', minutes: 45, cap: 3, room: 'Sala 1', spots: true });
+  const key = k(tue, '2026-11-17');
+  assert.deepEqual(CL.book(f, 'a', key, NOW, TZ, { spot: 3 }), { state: 'booked', spot: 3 });
+  assert.equal(code(() => CL.book(f, 'b', key, NOW, TZ, { spot: 3 })), 'spot');
+  assert.equal(code(() => CL.book(f, 'b', key, NOW, TZ, { spot: 9 })), 'bad');
+  assert.equal(CL.book(f, 'b', key, NOW, TZ).spot, 1, 'no choice: the lowest free spot');
+  assert.equal(CL.moveSpot(f, 'b', key, 2, NOW, TZ), 2);
+  assert.equal(code(() => CL.moveSpot(f, 'b', key, 3, NOW, TZ)), 'spot');
+  CL.book(f, 'c', key, NOW, TZ); CL.book(f, 'd', key, NOW, TZ);           // c gets 1, d waits
+  CL.cancel(f, 'a', key, NOW, TZ);
+  assert.equal(f.sessions[key].booked.find(b => b.userId === 'd').spot, 3, 'd moves into the spot a left');
+  const s = CL.timetable(f, { from: '2026-11-17', days: 1, now: NOW, tz: TZ, viewer: 'b' })[0];
+  assert.equal(s.spots, true);
+  assert.deepEqual(s.spotsTaken.sort(), [1, 2, 3]);
+  assert.equal(s.mySpot, 2);
+  assert.equal(CL.roster(f, key, TZ).booked.find(b => b.userId === 'd').spot, 3);
+});
+
+test('standing bookings: every week as soon as it opens; a date given up is not booked again', () => {
+  const { f, tue, k } = setup({ openDays: 7 });
+  const made = CL.setStanding(f, 'm1', tue.id, true, NOW, TZ);
+  assert.deepEqual(made.map(x => [x.key, x.state]), [[k(tue, '2026-11-17'), 'booked']], 'what is open now is booked at once');
+  assert.deepEqual(CL.autoBook(f, NOW, TZ), [], 'nothing twice');
+  // a week later the next Tuesday opens
+  const nextWeek = NOW + 2 * 24 * H;                                     // Wednesday 18th: Tue 24th opens
+  assert.deepEqual(CL.autoBook(f, nextWeek, TZ).map(x => x.key), [k(tue, '2026-11-24')]);
+  assert.equal(f.sessions[k(tue, '2026-11-24')].booked[0].from, 'standing');
+  CL.cancel(f, 'm1', k(tue, '2026-11-24'), nextWeek, TZ);
+  assert.deepEqual(CL.autoBook(f, nextWeek + H, TZ), [], 'the date they gave up stays given up');
+  assert.equal(CL.timetable(f, { from: '2026-11-24', days: 1, now: nextWeek, tz: TZ, viewer: 'm1' })[0].standing, true);
+  // a full class puts them in line; the limit is per member
+  CL.book(f, 'x', k(tue, '2026-12-01'), nextWeek + 7 * 24 * H - 12 * H, TZ);
+  CL.book(f, 'y', k(tue, '2026-12-01'), nextWeek + 7 * 24 * H - 12 * H, TZ);
+  assert.deepEqual(CL.autoBook(f, nextWeek + 7 * 24 * H - 12 * H, TZ).map(x => x.state), ['waiting']);
+  CL.setStanding(f, 'm1', tue.id, false, NOW, TZ);
+  assert.equal(f.standing.length, 0);
+  assert.equal(code(() => CL.setStanding(f, 'm1', 'snope', true, NOW, TZ)), 'invalid');
+  // leaving the gym drops standing bookings and packs
+  CL.setStanding(f, 'm2', tue.id, true, NOW, TZ); CL.addCredits(f, 'm2', { n: 3 }, NOW, TZ);
+  CL.forgetMember(f, 'm2', NOW, TZ);
+  assert.equal(f.standing.length, 0); assert.equal(f.credits.m2, undefined);
+  // a slot taken off the timetable takes its standing bookings with it
+  CL.setStanding(f, 'm3', tue.id, true, NOW, TZ);
+  CL.deleteSlot(f, tue.id, NOW, TZ);
+  assert.equal(f.standing.length, 0);
+});
+
+test('reminders: once, remindHours before, not for a seat booked inside that window', () => {
+  const { f, mon, tue, k } = setup({ remindHours: 2 });
+  CL.book(f, 'early', k(mon, '2026-11-16'), NOW, TZ);                    // 8 h ahead
+  CL.book(f, 'tue', k(tue, '2026-11-17'), NOW, TZ);
+  assert.deepEqual(CL.dueReminders(f, NOW, TZ), [], 'too soon');
+  const t = NOW + 6.5 * H;                                               // 1.5 h before yoga
+  CL.book(f, 'late', k(mon, '2026-11-16'), t, TZ);
+  assert.deepEqual(CL.dueReminders(f, t, TZ), [{ userId: 'early', key: k(mon, '2026-11-16') }]);
+  assert.deepEqual(CL.dueReminders(f, t + 0.25 * H, TZ), [], 'once only');
+  CL.setRules(f, { remindHours: 0 });
+  assert.deepEqual(CL.dueReminders(f, NOW + 19.5 * H, TZ), [], 'off');
+});

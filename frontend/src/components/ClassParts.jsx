@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
-import { post, seatsText, isFull, dayLong, weekdayName } from '../lib/classes.js'
+import { post, seatsText, isFull, dayLong, weekdayName, creditsText, bookedText, packText } from '../lib/classes.js'
 import { confirmSheet } from '../sheets.jsx'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import TrainerProfileView, { profileIsEmpty } from './TrainerProfileView.jsx'
-import { Button, SearchField, TextField } from './ui.jsx'
+import { Button, SearchField, Switch, TextField } from './ui.jsx'
 
 const toast = m => useUI.getState().toast(m)
 const openSheet = r => useUI.getState().openSheet(r)
@@ -63,15 +63,17 @@ export function SessionCard({ s, onAct, onOpen, busy }) {
                 <span style={{ textDecoration: 'underline', textDecorationColor: 'var(--sep)', textUnderlineOffset: 3 }}>{s.instructor.name}</span></button>
             : <span>{t('Instructor to be confirmed')}</span>}
           {s.room && <span>· {s.room}</span>}
+          {s.cost > 0 && <span>· {creditsText(s.cost)}</span>}
         </div>
         <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
           <span className={'tag nocap' + (tone ? ' ' + tone : '')}>
             {s.cancelled ? t('Cancelled')
-              : s.mine === 'booked' ? <><Icon name="checkCircle" /> {t('You have a seat')}</>
+              : s.mine === 'booked' ? <><Icon name="checkCircle" /> {s.mySpot ? t('Your spot: {0}', s.mySpot) : t('You have a seat')}</>
               : s.mine === 'waiting' ? <><Icon name="clock" /> {t('Waiting list: number {0}', s.position)}</>
               : seatsText(s)}</span>
           {s.mine && !s.cancelled && <span className="dim" style={{ fontSize: '.75rem', alignSelf: 'center' }}>{seatsText(s)}</span>}
           {s.cancelled && s.reason && <span className="dim small">{s.reason}</span>}
+          {s.standing && <span className="dim" style={{ fontSize: '.75rem', alignSelf: 'center', display: 'inline-flex', gap: 4, alignItems: 'center' }}><Icon name="history" /> {t('Every week')}</span>}
         </div>
       </div>
       {action && <button className={'btn sm ' + action.kind} style={{ margin: 0, flex: 'none', minHeight: 44 }} disabled={busy || action.disabled}
@@ -125,7 +127,8 @@ function RosterSheet({ sessionKey, close, staff, onChange }) {
 
     <h4 className="sec" style={{ marginTop: 4 }}>{t('Seats')}</h4>
     {seats.length === 0 && <div className="dim small">{t('Nobody has booked yet.')}</div>}
-    {seats.map(p => <Person key={p.id} p={p} sub={p.from === 'waiting' ? t('From the waiting list') : null}>
+    {seats.map(p => <Person key={p.id} p={p} sub={[p.spot ? t('Spot {0}', p.spot) : null, p.from === 'waiting' ? t('From the waiting list') : p.from === 'standing' ? t('Every week') : null,
+      p.unpaid ? t('No credit used') : null, p.credits != null ? t('{0} left', p.credits) : null].filter(Boolean).join(' · ') || null}>
       {canMark && !s.cancelled ? <>
         <button className={'btn xs ' + (p.state === 'attended' ? 'primary' : 'tinted')} style={{ margin: 0, minHeight: 36 }} aria-pressed={p.state === 'attended'} onClick={() => mark(p, p.state === 'attended' ? 'booked' : 'attended')}><Icon name="check" />{t('Came')}</button>
         <button className={'btn xs ' + (p.state === 'noshow' ? 'danger' : 'tinted')} style={{ margin: 0, minHeight: 36 }} aria-pressed={p.state === 'noshow'} onClick={() => mark(p, p.state === 'noshow' ? 'booked' : 'noshow')}>{t('Did not come')}</button>
@@ -176,3 +179,76 @@ function CancelSession({ s, close, onDone }) {
     <Button variant="ghost" className="dim" onClick={close}>{t('Keep it')}</Button>
   </>
 }
+
+/* ---------------- spots ---------------- */
+
+/** The room's numbered spots (bikes, mats): taken ones greyed out, the member's own marked. */
+function SpotSheet({ s, close, onPick }) {
+  const taken = new Set((s.spotsTaken || []).filter(n => n !== s.mySpot))
+  const cols = s.cap <= 12 ? 4 : s.cap <= 30 ? 5 : 6
+  return <>
+    <h3 style={{ marginBottom: 2 }}>{s.mySpot ? t('Change your spot') : t('Pick your spot')}</h3>
+    <div className="muted small" style={{ marginBottom: 12 }}>{s.name} · {dayLong(s.date)} · {s.time}</div>
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 8 }}>
+      {Array.from({ length: s.cap }, (_, i) => i + 1).map(n => {
+        const mine = n === s.mySpot, gone = taken.has(n)
+        return <button key={n} className={'btn ' + (mine ? 'primary' : 'tinted')} disabled={gone}
+          style={{ margin: 0, minHeight: 48, fontVariantNumeric: 'tabular-nums', fontWeight: 600, opacity: gone ? 0.35 : 1 }}
+          aria-label={gone ? t('Spot {0}, taken', n) : mine ? t('Spot {0}, yours', n) : t('Spot {0}', n)} aria-pressed={mine}
+          onClick={() => { close(); if (!mine) onPick(n) }}>{n}</button>
+      })}
+    </div>
+    <div className="dim small" style={{ marginTop: 10 }}>{t('Greyed-out spots are taken.')}</div>
+  </>
+}
+export const spotSheet = (s, onPick) => openSheet(close => <SpotSheet s={s} close={close} onPick={onPick} />)
+
+/** Books `s`, asking for a spot first when the class has them and there is room. */
+export function bookSession(s) {
+  const go = spot => post('/api/classes/book', { key: s.key, ...(spot ? { spot } : {}) }).then(r => { toast(bookedText(r)); return r })
+  if (s.spots && !isFull(s)) return new Promise((resolve, reject) => spotSheet(s, n => go(n).then(resolve, reject)))
+  return go()
+}
+
+/* ---------------- one class, for a member ---------------- */
+
+function ClassSheet({ s, close, onChange }) {
+  const [standing, setStanding] = useState(!!s.standing)
+  const toggle = on => {
+    setStanding(on)
+    post('/api/classes/standing', { slotId: s.slotId, on }).then(r => {
+      const b = r.made.find(m => m.key === s.key) || r.made[0]
+      toast(!on ? t('No longer booked every week') : b ? (b.state === 'booked' ? t('Booked every week. This one is booked too.') : t('Booked every week. This one is full: you are number {0} on the waiting list.', b.position)) : t('Booked every week, as soon as each class opens'))
+      onChange?.()
+    }).catch(e => { setStanding(!on); toast(e.message) })
+  }
+  const moveSpot = () => { close(); spotSheet(s, n => post('/api/classes/spot', { key: s.key, spot: n }).then(r => { toast(t('Your spot: {0}', r.spot)); onChange?.() }).catch(e => toast(e.message))) }
+  return <>
+    <h3 style={{ marginBottom: 2 }}>{s.name}</h3>
+    <div className="muted small">{dayLong(s.date)} · {s.time} · {t('{0} min', s.minutes)}{s.room ? ' · ' + s.room : ''}</div>
+    <div className="small" style={{ margin: '6px 0 12px' }}>{s.instructor
+      ? <button className="link" style={{ background: 'none', border: 0, padding: 0, color: 'var(--acc-ink, var(--acc))', font: 'inherit', minHeight: 32 }} onClick={() => { close(); instructorSheet(s.instructor.id) }}>{t('With {0}', s.instructor.name)}</button>
+      : t('Instructor to be confirmed')} · {seatsText(s)}{s.cost > 0 ? ' · ' + creditsText(s.cost) : ''}</div>
+    {s.about && <p className="small" style={{ whiteSpace: 'pre-wrap', margin: '0 0 12px' }}>{s.about}</p>}
+    {s.mine === 'booked' && s.spots && !s.started && <Button icon="pencil" onClick={moveSpot}>{s.mySpot ? t('Change spot (now {0})', s.mySpot) : t('Pick your spot')}</Button>}
+    <div className="card row between" style={{ gap: 12, marginTop: 12 }}>
+      <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{t('Every week')}</div>
+        <div className="dim small">{t('Book me into {0} on {1} at {2} as soon as each class opens. Cancelling one date does not stop the rest.', s.name, weekdayName(new Date(s.date + 'T12:00:00Z').getUTCDay()).toLowerCase(), s.time)}</div></div>
+      <Switch checked={standing} onChange={toggle} label={t('Every week')} />
+    </div>
+  </>
+}
+export const classSheet = (s, opts = {}) => openSheet(close => <ClassSheet s={s} close={close} {...opts} />)
+
+/** A member's packs: what is left and what each one was. */
+function PacksSheet({ credits }) {
+  return <>
+    <h3 style={{ marginBottom: 2 }}>{t('Your class credits')}</h3>
+    <div style={{ fontSize: 34, fontWeight: 700, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{credits.left}</div>
+    <div className="muted small" style={{ marginBottom: 12 }}>{t('Each booking uses the credits the class costs. Cancel in time and they come back; a late cancel or a no-show keeps them. Packs are bought at the gym.')}</div>
+    {credits.packs.map((k, i) => <div key={k.id} className="row between small" style={{ padding: '8px 0', borderTop: i ? '1px solid var(--sep)' : 'none', opacity: k.expired || !k.left ? 0.6 : 1 }}>
+      <span>{packText(k)}</span>{k.note && <span className="dim">{k.note}</span>}</div>)}
+    {!credits.packs.length && <div className="dim small">{t('You have no packs yet. Ask at the desk.')}</div>}
+  </>
+}
+export const packsSheet = credits => openSheet(() => <PacksSheet credits={credits} />)

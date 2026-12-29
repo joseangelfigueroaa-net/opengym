@@ -4,9 +4,9 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
-import { post, addDays, dayShort, dayLabel, bookedText } from '../lib/classes.js'
+import { post, addDays, dayShort, dayLabel, creditsText } from '../lib/classes.js'
 import { confirmSheet } from '../sheets.jsx'
-import { SessionCard, rosterSheet } from '../components/ClassParts.jsx'
+import { SessionCard, rosterSheet, bookSession, classSheet, packsSheet } from '../components/ClassParts.jsx'
 import Icon from '../components/Icon.jsx'
 
 // The gym's class timetable (Trainnery). A member books a seat, joins the waiting list when a
@@ -47,14 +47,20 @@ export default function Classes() {
       message: s.lateIfCancelled
         ? t('It is less than {0} hours to the class: this counts as a late cancel. Your seat goes to the first person waiting.', d.rules.cancelHours)
         : t('Your seat goes to the first person on the waiting list.'),
+      ...(s.cost > 0 ? { message: (s.lateIfCancelled ? t('It is less than {0} hours to the class: this counts as a late cancel and the credit is not given back.', d.rules.cancelHours) : t('Your credit comes back and your seat goes to the first person waiting.')) } : {}),
       confirmText: t('Cancel my seat'), danger: s.lateIfCancelled,
       onConfirm: () => go('/api/classes/cancel', r => r.late ? t('Seat cancelled (late cancel)') : t('Seat cancelled'))
     })
-    return go('/api/classes/book', bookedText)
+    setBusy(true)
+    return bookSession(s).then(load).catch(e => toast(e.message)).finally(() => setBusy(false))
   }
+  const open = s => classSheet(s, { onChange: load })
 
   return <div>
     {head}
+    {d.credits && <button className="card row between" style={{ width: '100%', gap: 10, textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }} onClick={() => packsSheet(d.credits)}>
+      <span><span className="small muted">{t('Class credits')}</span><b style={{ display: 'block', fontSize: 20 }}>{creditsText(d.credits.left)}</b></span>
+      <Icon name="chevronRight" className="dim" /></button>}
     {d.member && (d.misses?.late || d.misses?.noshow) ? <div className="dim small" style={{ margin: '-4px 2px 10px' }}>
       {t('In the last 60 days: {0} late cancels and {1} no-shows.', d.misses.late, d.misses.noshow)}</div> : null}
 
@@ -62,7 +68,7 @@ export default function Classes() {
       <h4 className="sec" style={{ marginTop: 0 }}>{t('Your classes')}</h4>
       {mine.map(s => <div key={s.key}>
         <div className="dim small" style={{ margin: '0 2px 4px' }}>{dayLabel(s.date, d.today)}</div>
-        <SessionCard s={s} onAct={act} busy={busy} />
+        <SessionCard s={s} onAct={act} busy={busy} onOpen={open} />
       </div>)}
     </>}
 
@@ -75,7 +81,7 @@ export default function Classes() {
     <div className="small muted" style={{ margin: '0 2px 8px', textTransform: 'capitalize' }}>{dayLabel(day, d.today)}</div>
     {list.length === 0 ? <div className="empty small"><div className="ico"><Icon name="calendar" /></div>{t('No classes this day.')}</div>
       : list.map(s => <SessionCard key={s.key} s={s} busy={busy} onAct={d.member ? act : null}
-        onOpen={staffView && canOpen(s) ? x => rosterSheet(x.key, { onChange: load }) : null} />)}
+        onOpen={staffView ? (canOpen(s) ? x => rosterSheet(x.key, { onChange: load }) : null) : open} />)}
     {d.member && <div className="dim small" style={{ margin: '14px 2px' }}>
       {t('Bookings open {0} days ahead. Cancel up to {1} hours before the class; later counts as a late cancel. If a class is full, join the waiting list: when a seat frees up it is yours and you get a notification.', d.rules.openDays, d.rules.cancelHours)}
     </div>}

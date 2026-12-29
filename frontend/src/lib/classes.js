@@ -30,4 +30,10 @@ export function seatsText(s) {
 export const isFull = s => s.taken >= s.cap
 
 /** What the server said, as a toast once a booking went through. */
-export const bookedText = r => r.state === 'booked' ? t('Seat booked') : t('You are number {0} on the waiting list', r.position)
+export const bookedText = r => r.state === 'booked' ? (r.spot ? t('Seat booked · spot {0}', r.spot) : t('Seat booked')) : t('You are number {0} on the waiting list', r.position)
+
+export const creditsText = n => n === 1 ? t('1 credit') : t('{0} credits', n)
+/** A pack in one line: "10 classes · 4 left · until 30 Dec". */
+export const packText = k => [k.n === 1 ? t('1 class') : t('{0} classes', k.n), k.left === 1 ? t('1 left') : t('{0} left', k.left),
+  k.expires ? (k.expired ? t('expired {0}', shortDate(k.expires)) : t('until {0}', shortDate(k.expires))) : null].filter(Boolean).join(' · ')
+export const shortDate = iso => utcDate(iso).toLocaleDateString(dateLocale(), { timeZone: 'UTC', day: 'numeric', month: 'short' })
