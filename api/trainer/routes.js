@@ -156,6 +156,17 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     const names = Object.fromEntries([...v.members, ...v.trainers].map(x => [x.id, x.name]));
     const rep = RT.report(rf, day.slice(0, 7));
     const owner = gym.ownerId === user?.id;
+    // Staff without the "members" permission (e.g. only "assign") get the names they need to
+    // hand members out, not their status, progress, attendance or the retention report.
+    const perms = owner ? G.STAFF_PERMS : G.staffRow(db(), gym.id, user?.id)?.perms || [];
+    if (user && !owner && !perms.includes('members')) return {
+      gym: v.gym, invites: [],
+      trainers: v.trainers.map(t => ({ id: t.id, name: t.name, avatar: t.avatar, shift: t.shift })),
+      members: v.members.map(m => ({ id: m.id, name: m.name, avatar: m.avatar, shift: m.shift, trainerId: m.trainerId, trainerName: m.trainerName })),
+      today: { day, present: 0 },
+      retention: { month: rep.month, flagged: 0, lost: 0, open: 0, recovered: [] },
+      me: { owner: false, perms }
+    };
     return {
       ...v,
       // open invite links are bearer secrets the owner hands out; staff never see them
@@ -164,7 +175,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       today: { day, present: V.presentOn(vf, day).filter(id => names[id]).length },
       retention: { month: rep.month, flagged: rep.flagged, lost: rep.lost, open: rep.open.length,
         recovered: rep.recovered.map(r => ({ ...r, name: names[r.userId] || null, trainerName: names[r.trainerId] || null })) },
-      me: { owner, perms: owner ? G.STAFF_PERMS : G.staffRow(db(), gym.id, user?.id)?.perms || [] }
+      me: { owner, perms }
     };
   };
 
@@ -729,7 +740,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const user = signedIn(req, res); if (!user) return;
       const owner = userById(query(req, 'owner') || user.id);
       if (!owner || !SOC.canSee(db(), user.id, owner.id)) return json(res, 404, { error: 'nothing to show' });
-      json(res, 200, SOC.summaryOf(loadSocial(owner.id)));
+      json(res, 200, SOC.summaryFor(loadSocial(owner.id), user.id, owner.id));
     },
 
     // Toggles this person's reaction on an item: a client's trainer on their workouts and records,

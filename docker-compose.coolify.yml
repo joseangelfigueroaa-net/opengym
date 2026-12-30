@@ -39,6 +39,7 @@ services:
       - RP_NAME=${RP_NAME:-Trainnery}
       - INVITE_ONLY=${INVITE_ONLY:-1}
       - ADMIN_UIDS=${ADMIN_UIDS:-}
+      - PROXY_HOPS=${PROXY_HOPS:-2}   # proxies of ours in front of the API (Traefik + nginx); see api/lib/security.js
     volumes:
       - ./data:/data           # users, passkeys, per-user state, session secret — BACK THIS UP
       - ./data/codex:/codex

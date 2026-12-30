@@ -72,3 +72,14 @@ export function removeComment(file, commentId, authorId) {
 }
 
 export const summaryOf = file => ({ reactions: file.reactions || {}, comments: file.comments || {}, emoji: EMOJI });
+
+/** What one viewer sees. The owner sees everything on their own items. Anyone else (the client's
+ *  current trainer) sees only what they and the owner wrote: a former trainer's comments and
+ *  reactions stay with the pairing they were written in, not with the next trainer. */
+export function summaryFor(file, viewerId, ownerId) {
+  if (viewerId === ownerId) return summaryOf(file);
+  const keep = by => by === viewerId || by === ownerId;
+  const pick = obj => Object.fromEntries(Object.entries(obj || {})
+    .map(([k, list]) => [k, (Array.isArray(list) ? list : []).filter(x => keep(x?.by))]).filter(([, list]) => list.length));
+  return { reactions: pick(file.reactions), comments: pick(file.comments), emoji: EMOJI };
+}

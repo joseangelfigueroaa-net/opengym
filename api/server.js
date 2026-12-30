@@ -2,6 +2,7 @@
    No framework, JSON-file storage, signed session cookies.               */
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { parse as legacyParse } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -124,12 +125,18 @@ webpush.setVapidDetails(VAPID_SUBJECT, vapid.publicKey, vapid.privateKey);
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/,
   /(^|\.)notify\.windows\.com$/, /^web\.push\.apple\.com$/, /(^|\.)push\.apple\.com$/];
 const MAX_SUBS_PER_USER = 10;
+// web-push connects with the legacy url.parse, not WHATWG URL. The two disagree on input with
+// whitespace, control characters or backslashes (WHATWG silently drops a tab, the legacy parser
+// ends the host there), so such endpoints are refused outright and both must name the same host.
+const UNSAFE_URL_CHARS = /[\x00-\x20\x7f\\]/;
 function validPushEndpoint(endpoint) {
-  if (typeof endpoint !== 'string' || endpoint.length > 1024) return false;
+  if (typeof endpoint !== 'string' || endpoint.length > 1024 || UNSAFE_URL_CHARS.test(endpoint)) return false;
   let u;
   try { u = new URL(endpoint); } catch { return false; }
-  return u.protocol === 'https:' && !u.port && !u.username && PUSH_HOSTS.some(re => re.test(u.hostname));
+  if (u.protocol !== 'https:' || u.port || u.username || u.password || !PUSH_HOSTS.some(re => re.test(u.hostname))) return false;
+  return legacyHost(endpoint) === u.hostname;
 }
+const legacyHost = endpoint => { try { return legacyParse(endpoint).hostname; } catch { return null; } };
 const KEY_RE = /^[A-Za-z0-9_-]{8,200}={0,2}$/;
 function cleanSubscription(sub) {
   if (!sub || typeof sub !== 'object' || !validPushEndpoint(sub.endpoint)) return null;

@@ -290,7 +290,8 @@ export function removeStaff(db, gym, trainerId) {
   db.gymStaff = db.gymStaff.filter(s => !(s.gymId === gym.id && s.userId === trainerId));
   const u = userOf(db, trainerId);
   if (u?.trainer?.viaGym === gym.id && !T.clientIdsOf(db, u.id).length) delete u.trainer;
-  else if (u?.trainer?.viaGym === gym.id) delete u.trainer.viaGym;   // keeps their own clients, now on their own plan
+  // keeps their own clients, now on their own plan: the gym's Platinum was the gym's to give
+  else if (u?.trainer?.viaGym === gym.id) { u.trainer.plan = 'free'; delete u.trainer.viaGym; }
 }
 
 /** A member leaves: the gym trainer link goes with the membership. */

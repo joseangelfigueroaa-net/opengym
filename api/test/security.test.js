@@ -41,6 +41,7 @@ fs.writeFileSync(path.join(DATA, 'db.json'), JSON.stringify({
     { id: 'y', name: 'To Disable', created: NOW },
     // gyms: g1 will own one, gt joins its staff, gm joins as a member
     // t5 and c5: the demoted-trainer regression (audit run 2) and nothing else
+    { id: 'gm2', name: 'Gym Member Two', created: NOW },
     { id: 't5', name: 'Trainer Five', created: NOW, trainer: { plan: 'gold', since: NOW } }, { id: 'c5', name: 'Client Five', created: NOW },
     { id: 'g1', name: 'Gym Owner', created: NOW }, { id: 'gt', name: 'Gym Trainer', created: NOW }, { id: 'gm', name: 'Gym Member', created: NOW }
   ],
@@ -67,7 +68,7 @@ const cookie = (uid, { exp = Date.now() + 86400000, ver = 0, secret = SECRET } =
   const payload = `${uid}:${exp}:${ver}`;
   return 'gymsid=' + payload + '.' + crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 };
-const as = Object.fromEntries(['admin', 't1', 't2', 'c1', 'c2', 'x', 't3', 'c3', 'c4', 'y', 'g1', 'gt', 'gm', 't5', 'c5'].map(u => [u, cookie(u)]));
+const as = Object.fromEntries(['admin', 't1', 't2', 'c1', 'c2', 'x', 't3', 'c3', 'c4', 'y', 'g1', 'gt', 'gm', 't5', 'c5', 'gm2'].map(u => [u, cookie(u)]));
 
 let ipSeq = 0;
 /** A request; each gets its own visitor address unless one is given, so limits stay out of the way. */
@@ -666,4 +667,25 @@ test('photos: a demoted trainer no longer sees a client\'s photos or social item
   assert.equal((await get('/api/photos/file?owner=c5&id=' + up.json.photo.id, { who: 't5' })).status, 404, 'and the files');
   assert.equal((await get('/api/social?owner=c5', { who: 't5' })).status, 404, 'and comments and reactions');
   assert.equal((await post('/api/admin/user/trainer', { id: 't5', plan: 'gold' }, { who: 'admin' })).status, 200);
+});
+
+test('push: an endpoint the two URL parsers would read differently is refused', async () => {
+  for (const endpoint of ['https://evil.example\t.push.services.mozilla.com/x', 'https://10.0.0.1\n.push.services.mozilla.com/x',
+    'https://evil.example\\.push.services.mozilla.com/x', 'https://a b.push.services.mozilla.com/x'])
+    assert.equal((await post('/api/push/subscribe', { subscription: { endpoint, keys: KEYS } }, { who: 't3' })).status, 400, JSON.stringify(endpoint));
+  assert.equal((await post('/api/push/subscribe', { subscription: { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/abc', keys: KEYS } }, { who: 't3' })).status, 200, 'a real one still works');
+});
+
+test('gym: staff with only "assign" get names to assign, not members\' status or attendance', async () => {
+  const code = (await post('/api/gym/invite', { kind: 'member' }, { who: 'g1' })).json.invite.token;
+  assert.equal((await post('/api/gym/join', { token: code }, { who: 'gm2' })).status, 200);
+  assert.equal((await post('/api/gym/perms', { kind: 'trainer', id: 'x', perms: ['assign'] }, { who: 'g1' })).status, 200);
+  const r = await post('/api/gym/shift', { kind: 'member', id: 'gm2', shift: 'evening' }, { who: 'x' });
+  assert.equal(r.status, 200, r.text.slice(0, 120));
+  const m = r.json.members.find(x => x.id === 'gm2');
+  assert.equal(m.shift, 'evening');
+  for (const k of ['status', 'visits30', 'inToday', 'planned', 'perms']) assert.equal(m[k], undefined, k);
+  assert.deepEqual(r.json.retention.recovered, []);
+  const full = (await get('/api/gym', { who: 'g1' })).json.members.find(x => x.id === 'gm2');
+  assert.ok(full.status, 'the owner still sees everything');
 });

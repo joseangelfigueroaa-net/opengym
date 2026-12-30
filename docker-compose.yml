@@ -32,6 +32,7 @@ services:
       - PORT=3000            # internal port (nginx proxies here) — do not change
       - DATA_DIR=/data
       - COACH_CODEX_HOME=/codex
+      - PROXY_HOPS=${PROXY_HOPS:-1}   # proxies of ours in front of the API (nginx); see api/lib/security.js
     volumes:
       - ./data:/data         # users, passkeys, per-user state, session secret — BACK THIS UP
       # ChatGPT/Codex refresh tokens are kept separate from app data and mounted only into the

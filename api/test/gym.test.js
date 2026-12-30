@@ -256,3 +256,14 @@ test('a personal client who joins the gym moves to the gym and frees the trainer
   assert.equal(T.linkOf(db, 'm1').viaGym, gym.id);
   assert.equal(T.seatsUsed(db, 'luis'), 0);
 });
+
+test('a gym-made trainer who keeps personal clients after leaving drops to Free, not Platinum', () => {
+  const { db, gym } = setup();
+  assert.equal(user(db, 'ana').trainer.plan, G.STAFF_PLAN);
+  db.users.push({ id: 'own', name: 'Cliente propio' });
+  db.links.push({ trainerId: 'ana', clientId: 'own', created: new Date(NOW).toISOString() });   // her own, not the gym's
+  G.removeStaff(db, gym, 'ana');
+  assert.equal(user(db, 'ana').trainer.plan, 'free', 'the gym stops paying for Platinum');
+  assert.equal(user(db, 'ana').trainer.viaGym, undefined);
+  assert.ok(T.isLinked(db, 'ana', 'own'), 'her own client stays');
+});
