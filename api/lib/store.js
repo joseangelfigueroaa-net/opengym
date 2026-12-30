@@ -25,6 +25,9 @@ export function createStore({ dir, maxEntries = 300, log = console.error } = {})
   const cache = new Map();               // name -> parsed value, in least-recently-used order
   const pending = new Map();             // name -> latest serialized content not yet on disk
   const running = new Map();             // name -> promise of the write loop for that file
+  // name -> the newest value written but not yet on disk. The cache may drop a file while its
+  // write is in flight; a read then must not fall back to the older file on disk (and cache it).
+  const unsaved = new Map();
   let seq = 0;
 
   const file = name => path.join(dir, name);
@@ -37,6 +40,7 @@ export function createStore({ dir, maxEntries = 300, log = console.error } = {})
   /** The parsed file, or `fallback` when it does not exist or cannot be parsed. */
   function read(name, fallback = {}) {
     if (cache.has(name)) { const v = cache.get(name); touch(name, v); return v; }
+    if (unsaved.has(name)) { const v = unsaved.get(name); touch(name, v); return v; }
     let v;
     try { v = JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { return fallback; }
     touch(name, v);
@@ -46,6 +50,7 @@ export function createStore({ dir, maxEntries = 300, log = console.error } = {})
   /** Replaces the file's content: in the cache now, on disk shortly. */
   function write(name, value, serialized = JSON.stringify(value)) {
     touch(name, value);
+    unsaved.set(name, value);
     pending.set(name, serialized);
     if (!running.has(name)) running.set(name, drain(name));
   }
@@ -66,7 +71,7 @@ export function createStore({ dir, maxEntries = 300, log = console.error } = {})
           await new Promise(r => setTimeout(r, 1000));
         }
       }
-    } finally { running.delete(name); }
+    } finally { running.delete(name); unsaved.delete(name); }
   }
 
   /** Resolves once everything written so far is on disk. */
@@ -78,6 +83,7 @@ export function createStore({ dir, maxEntries = 300, log = console.error } = {})
   async function remove(name) {
     cache.delete(name);
     pending.delete(name);
+    unsaved.delete(name);
     await running.get(name);
     await fs.promises.rm(file(name), { force: true });
   }

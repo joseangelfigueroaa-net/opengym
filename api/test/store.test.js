@@ -26,6 +26,19 @@ test('writes piling up on one file end with the latest content, and leave no tem
   assert.deepEqual(fs.readdirSync(dir), ['a.json']);
 });
 
+test('a file pushed out of the cache mid-write still reads as the new value (load test, 30-dic-2026)', async () => {
+  const dir = tmpDir();
+  for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(dir, n + '.json'), JSON.stringify({ v: 'old' }));
+  const s = createStore({ dir, maxEntries: 2 });
+  s.read('a.json');
+  s.write('a.json', { v: 'new' });
+  s.read('b.json'); s.read('c.json');          // other users push a.json out before it is on disk
+  assert.equal(s.read('a.json').v, 'new');
+  await s.flush();
+  assert.equal(s.read('a.json').v, 'new');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'a.json'), 'utf8')).v, 'new');
+});
+
 test('a missing or broken file reads as the fallback, and is not cached', () => {
   const dir = tmpDir(), s = createStore({ dir });
   fs.writeFileSync(path.join(dir, 'bad.json'), '{oops');
