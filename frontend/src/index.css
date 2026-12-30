@@ -378,30 +378,25 @@ h4.sec{
 #tabbar button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tabbar button.on{color:var(--acc-ink)}
 #tabbar button.on .icn{--icon-stroke:2;color:inherit;opacity:1}
-#tabbar button.start{margin-top:-24px}
-#tabbar button.start .cir{
-  width:52px;height:52px;border-radius:50%;background:var(--acc);color:var(--on-acc);
-  display:flex;align-items:center;justify-content:center;position:relative;
-  box-shadow:0 6px 18px -4px color-mix(in srgb,var(--acc) 55%,transparent);
-  transition:transform var(--fast) var(--ease);
+
+/* the running workout, above the tab bar (components/TabBar.jsx) */
+#nowbar{
+  position:fixed;left:12px;right:12px;bottom:calc(66px + var(--sab));z-index:49;
+  display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:var(--r-lg);
+  background:color-mix(in srgb,var(--surface) 92%,transparent);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 8px 24px -10px rgba(0,0,0,.5),inset 0 0 0 var(--hair) var(--sep-op);
+  text-align:left;transition:transform var(--fast) var(--ease);
 }
-#tabbar button.start:active .cir{transform:scale(.93)}
-#tabbar button.start.idle .cir{background:var(--surface-3);color:var(--label-2);box-shadow:none}
-#tabbar button.start.idle span{color:var(--label-3)}
-#tabbar button.start .cir .icn{font-size:26px;--icon-stroke:2;color:inherit;opacity:1}
-#tabbar button.start span{color:var(--acc-ink);font-weight:600}
-/* `.cir` is itself a <span>, so the label rules above and below reach it too and
-   outrank the `.cir` block — which is how the running state ended up painting an
-   orange play glyph onto an orange disc. Both states restate their own colour.
-   The disc is orange in either theme, so its glyph is black, not `--on-acc`. */
-#tabbar button.start .cir{color:var(--on-acc)}
-#tabbar button.start.rec .cir{background:var(--orange);color:#000;box-shadow:0 6px 18px -4px color-mix(in srgb,var(--orange) 55%,transparent)}
-#tabbar button.start.rec span{color:var(--orange-ink)}
-#tabbar button.start.rec .cir::after{
-  content:'';position:absolute;inset:0;border-radius:50%;
-  border:2px solid var(--orange);animation:ping .9s var(--ease) 2;   /* says "started" twice, then stays as a still ring */
-}
-@keyframes ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+#nowbar:active{transform:scale(.98)}
+#nowbar .dot{width:8px;height:8px;border-radius:50%;background:var(--orange);flex:none}
+#nowbar .nm{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nowbar .go{display:flex;align-items:center;gap:2px;color:var(--orange-ink);font-weight:600;font-size:15px;flex:none}
+#nowbar .go .icn{font-size:13px;--icon-stroke:2.4}
+body.resting #nowbar{display:none}
+body:has(#nowbar) #app{padding-bottom:calc(190px + var(--sab))}
+@media (prefers-reduced-transparency: reduce){#nowbar{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (min-width:1000px){#nowbar{left:50%;right:auto;width:520px;margin-left:-260px;bottom:96px}}
 
 /* ------------------------------------------------------------ week strip -- */
 .week{display:flex;justify-content:space-between;gap:4px}
@@ -1021,7 +1016,6 @@ button.tile:active{background:var(--surface-2)}
     border:var(--hair) solid var(--sep-op);border-radius:var(--r-xl);
     padding:7px 10px 9px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5);
   }
-  #tabbar button.start{margin-top:-26px}
   .sheet{left:50%;right:auto;margin-left:-320px;width:640px;border-radius:var(--r-xl) var(--r-xl) 0 0}
   .center{width:340px}
   #timer{left:50%;right:auto;margin-left:-260px;width:520px;bottom:112px}

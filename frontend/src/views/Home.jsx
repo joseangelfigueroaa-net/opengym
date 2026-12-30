@@ -113,6 +113,8 @@ export default function Home() {
           : routine ? <span className="tag acc">{t('Start')}</span>
           : !led && <Icon name="plus" className="chev" />}
       </div>
+      {/* the other routines and a freestyle session, which the old centre button used to reach */}
+      {!led && !S.active && <button className="linkbtn" style={{ marginTop: 12, fontSize: 15 }} onClick={() => nav('/workout')}>{t('Another workout')}</button>}
     </div>
 
     {coachOn && <CoachCard nav={nav} />}

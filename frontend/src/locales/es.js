@@ -61,6 +61,7 @@ export default {
   'Remove goal': 'Eliminar meta',
   'Body weight': 'Peso corporal',
   'Summary': 'Resumen',
+  'Another workout': 'Otro entrenamiento',
   'Needs attention': 'Necesitan atención',
   'Log your weight to start the curve': 'Registra tu peso para empezar la curva',
   'reached!': '¡conseguido!',

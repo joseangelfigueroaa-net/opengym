@@ -1,16 +1,13 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { effectiveRoutine } from '../lib/history.js'
-import { todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { useMyTrainer, useUnread, trainerLed, assignedFor } from '../lib/trainer.js'
-import { useUI } from '../store/useUI.js'
+import { useMyTrainer, useUnread } from '../lib/trainer.js'
 import Icon from './Icon.jsx'
 
 // Two tab bars, one per role (Trainnery). A trainer works with clients: Clients, Chat, Content,
-// Knowledge, Profile (Settings opens from there). A client trains and logs: Today, Log, Start, Progress, and Chat when they have a
+// Knowledge, Profile (Settings opens from there). A client trains and logs: Today, Log, Progress, and Chat when they have a
 // trainer (otherwise Classes for a gym member, Exercises for everyone else; a member with a trainer reaches Classes from Today). Plan and the exercise library stay one tap away from Today.
-export default function TabBar({ onStart }) {
+export default function TabBar() {
   const nav = useNavigate()
   const loc = useLocation()
   const S = useStore(s => s.S)
@@ -54,29 +51,17 @@ export default function TabBar({ onStart }) {
   )
 
   const cur = path.split('/')[1] || 'home'
-  const startWorkout = () => {
-    // a client starts only the workout their trainer assigned for today
-    if (!S.active && trainerLed(user)) {
-      const r = assignedFor(S, todayISO())
-      if (r) onStart(r.id); else useUI.getState().toast(t('Your trainer has not assigned a workout for today.'))
-      return
-    }
-    if (!S.active) {
-      const r = effectiveRoutine(S, todayISO())
-      if (r && r.ex.length) { onStart(r.id); return }
-    }
-    nav('/workout')
-  }
-  return (
+  // No raised centre button (not an iOS pattern): a workout starts from Today's card. While one is
+  // running, a slim bar above the tabs keeps it one tap away from every other tab, like a mini player.
+  return <>
+    {S.active && cur !== 'workout' && <button id="nowbar" onClick={() => nav('/workout')}>
+      <span className="dot" aria-hidden="true" />
+      <span className="nm">{S.active.name || t('Freestyle')}</span>
+      <span className="go">{t('Resume')}<Icon name="chevronRight" /></span>
+    </button>}
     <nav id="tabbar" aria-label={t('Sections')}>
       <Tab on={['home', 'settings', 'plan', 'content', 'knowledge', 'my-trainer'].includes(cur)} icon="house" to="/home" label={t('Today')} />
       <Tab on={cur === 'log'} icon="plus" to="/log" label={t('Log')} />
-      {/* a client whose trainer has nothing assigned today sees the button quiet, not promising a workout */}
-      <button className={'start' + (S.active ? ' rec' : '') + (!S.active && trainerLed(user) && !assignedFor(S, todayISO()) ? ' idle' : '')}
-        onClick={startWorkout} aria-label={!S.active && trainerLed(user) && !assignedFor(S, todayISO()) ? t('No workout assigned today') : undefined}>
-        <span className="cir"><Icon name={S.active ? 'play' : 'dumbbell'} /></span>
-        <span>{S.active ? t('Resume') : t('Start')}</span>
-      </button>
       <Tab on={cur === 'stats' || cur === 'history'} icon="chart" to="/stats" label={t('Progress')} />
       {trainer
         ? <Tab on={cur === 'chat'} icon="chat" to="/chat" label={t('Chat')} badge={unread} />
@@ -84,5 +69,5 @@ export default function TabBar({ onStart }) {
           ? <Tab on={cur === 'classes'} icon="calendar" to="/classes" label={t('Classes')} />
           : <Tab on={cur === 'library'} icon="list" to="/library" label={t('Exercises')} />}
     </nav>
-  )
+  </>
 }
