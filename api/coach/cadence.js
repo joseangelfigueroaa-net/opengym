@@ -14,11 +14,23 @@ import * as cfgStore from './config.js';
 
 const TICK_MS = 60000;
 
+/** When the server last queued a scheduled review for this profile (0: never). */
+export function lastScheduledAt(uid) {
+  const rec = jobs.readUser(uid);
+  let at = 0;
+  for (const h of rec.history || []) if (h.trigger === 'scheduled' && h.at > at) at = h.at;
+  if (rec.current?.trigger === 'scheduled' && rec.current.startedAt > at) at = rec.current.startedAt;
+  return at;
+}
+
 /** Weekly cadence fires within the minute; everyWorkouts fires as soon as the count is met. */
-export function isDue(coach, S, now) {
+export function isDue(coach, S, now, serverLastAt = 0) {
   const cadence = coach.cadence;
   if (!cadence || cadence === 'off') return false;
-  const lastAt = coach.lastReview?.at || 0;
+  // The app only records lastReview once a proposal is applied or dismissed, so the server's own
+  // record of when it last queued a scheduled review counts too: otherwise everyWorkouts would
+  // queue again every minute, until the daily cap, for the same workouts.
+  const lastAt = Math.max(coach.lastReview?.at || 0, serverLastAt || 0);
 
   // Nothing new to read is the most common reason not to run, and it applies to both modes.
   const workouts = S.workouts || [];
@@ -52,7 +64,7 @@ export function startCadence(deps) {
         if (!coach?.consent?.agreedAt) continue;         // consent revoked ⇒ cadence stops
         const tz = coach.cadence?.weekly ? (S.reminder?.tz || 'UTC') : null;
         const now = tz ? deps.userNow(tz) : null;
-        if (!isDue(coach, S, now)) continue;
+        if (!isDue(coach, S, now, lastScheduledAt(user.id))) continue;
         jobs.enqueue(user.id, { kind: 'review', trigger: 'scheduled' });
         console.log('coach: scheduled review queued for', user.id);
       } catch (e) {

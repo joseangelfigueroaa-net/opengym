@@ -52,7 +52,16 @@ function patchUser(uid, patch) {
   return rec;
 }
 /** Consent revoked, profile deleted, "reset everything" — no server-side residue (FR-51). */
+// Each clearUser starts a new generation for the profile. A job from an older one (queued or
+// already running when the person said "forget" or deleted the account) finishes without writing
+// anything back, so it cannot recreate the file or leave a proposal behind.
+const generations = new Map();
+const generationOf = uid => generations.get(uid) || 0;
+const stale = job => job.gen !== generationOf(job.uid);
+
 export function clearUser(uid) {
+  generations.set(uid, generationOf(uid) + 1);
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].uid === uid) { queue.splice(i, 1); inflight.delete(uid); }
   try { fs.unlinkSync(userFile(uid)); } catch { /* nothing to clear */ }
 }
 
@@ -160,10 +169,11 @@ export function enqueue(uid, opts) {
     note: opts.note || null,
     refine: opts.refine || null,
     state: 'queued',
-    startedAt: Date.now()
+    startedAt: Date.now(),
+    gen: generationOf(uid)
   };
   inflight.add(uid);
-  patchUser(uid, { current: { id: job.id, kind: job.kind, state: 'queued', startedAt: job.startedAt } });
+  patchUser(uid, { current: { id: job.id, kind: job.kind, trigger: job.trigger, state: 'queued', startedAt: job.startedAt } });
   queue.push(job);
   pump();
   return { id: job.id };
@@ -180,6 +190,7 @@ function pump() {
 }
 
 function finish(job, result) {
+  if (stale(job)) return;                           // forgotten or deleted meanwhile: write nothing
   const rec = readUser(job.uid);
   const history = [...(rec.history || []), {
     id: job.id, kind: job.kind, trigger: job.trigger, outcome: result.outcome,
@@ -228,7 +239,8 @@ export function buildPrompt(kind, payload, repair) {
 /* ---------- execution ---------- */
 
 async function execute(job) {
-  patchUser(job.uid, { current: { id: job.id, kind: job.kind, state: 'running', startedAt: job.startedAt } });
+  if (stale(job)) return;
+  patchUser(job.uid, { current: { id: job.id, kind: job.kind, trigger: job.trigger, state: 'running', startedAt: job.startedAt } });
 
   const S = readState(job.uid);
   if (!S) return finish(job, { outcome: 'failed', errorClass: 'nostate' });

@@ -195,3 +195,17 @@ test('the instance cap counts jobs as they are queued, past the 100-entry log', 
   assert.throws(() => jobs.enqueue(b, { kind: 'review' }), e => e.code === 'cap', 'b is refused while a is still queued: ' + first);
   cfg.save({ caps: { perProfileDaily: 10, instanceDaily: 0 } });
 });
+
+test('forget or account deletion while a job is queued or running leaves nothing behind', async () => {
+  const uid = 'u-forget';
+  writeState(DIR, uid, sampleState());
+  jobs.enqueue(uid, { kind: 'review' });
+  jobs.clearUser(uid);                                // the person says "forget" right away
+  await new Promise(r => setTimeout(r, 1500));        // the fixture job has long finished
+  assert.equal(fs.existsSync(DIR + '/coach/' + uid + '.json'), false, 'the file is not recreated');
+  assert.equal(jobs.status(uid).pending, null, 'and there is no proposal');
+  // a new job after the forget works normally
+  jobs.enqueue(uid, { kind: 'review' });
+  await settle(uid);
+  assert.ok(jobs.readUser(uid).history.length >= 1);
+});

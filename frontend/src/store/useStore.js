@@ -113,11 +113,14 @@ export const useStore = create((set, get) => {
     // The data on this device belongs to whoever signed in last (gym_owner, kept when a session
     // just expires or is revoked). Someone else signing in starts from a clean device instead of
     // having that person's workouts pulled or pushed into their profile.
-    setUser(u) {
+    // `adopt`: only when creating a profile, where moving this device's data into it is the point.
+    // Signing in to an existing account never takes in data nobody owns (a device from before the
+    // owner marker): it could be someone else's, and it would be pushed into this account.
+    setUser(u, { adopt = false } = {}) {
       const prev = (() => { try { return JSON.parse(localStorage.getItem('gym_user'))?.id || null } catch { return null } })()
       const owner = localStorage.getItem('gym_owner') || prev
       if (u) {
-        if (owner && owner !== u.id) {
+        if (owner ? owner !== u.id : (!adopt && hasData(get().S))) {
           localStorage.removeItem('gym_dirty')
           localStorage.removeItem(KEY)
           persist(clone(DEF), false)

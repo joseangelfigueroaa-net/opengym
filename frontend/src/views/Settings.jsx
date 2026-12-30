@@ -413,7 +413,7 @@ function RegisterInline({ close, setUser, pushState, pullState, toast }) {
     const n = (nameRef.current.value || '').trim()
     if (!n) { toast(t('Enter a name')); return }
     try {
-      const u = await passkeyRegister(n); setUser(u); close()
+      const u = await passkeyRegister(n); setUser(u, { adopt: true }); close()
       if (hasData(useStore.getState().S)) { await pushState(); toast(t('Profile created — data moved into it')) }
       else { await pullState(); toast(t('Welcome, {0}', u.name)) }
     } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast(e.message || t('Registration failed')) }

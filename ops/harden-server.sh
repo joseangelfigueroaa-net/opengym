@@ -11,7 +11,8 @@
 #   3. Host firewall (ufw): only 22, 80 and 443 come in.
 #   4. Coolify's own ports (8000 panel, 6001/6002 realtime and terminal, 8080 proxy dashboard)
 #      only from <your public IP>. Docker publishes those ports past ufw, so this goes in the
-#      DOCKER-USER chain, re-applied at every boot by a small systemd unit.
+#      DOCKER-USER chain, re-applied at every boot by a small systemd unit. Over IPv6 those
+#      ports are closed to everyone (the admin IP is IPv4).
 #   5. Automatic security updates.
 #
 # If your IP changes and the Coolify panel stops loading: SSH in and run
@@ -63,6 +64,19 @@ for port in 8000 6001 6002 8080; do
   iptables -A TRAINNERY-ADMIN -p tcp -m conntrack --ctorigdstport \$port -s $ADMIN_IP -j RETURN
   iptables -A TRAINNERY-ADMIN -p tcp -m conntrack --ctorigdstport \$port -j DROP
 done
+# IPv6: the server has public IPv6 addresses and these ports listen on [::] too. The admin IP is
+# IPv4, so over IPv6 they are closed to everyone: from the host's INPUT chain (docker-proxy) and,
+# when Docker runs with IPv6 enabled, from its DOCKER-USER chain as well.
+if command -v ip6tables >/dev/null 2>&1; then
+  ip6tables -N TRAINNERY-ADMIN6 2>/dev/null || ip6tables -F TRAINNERY-ADMIN6
+  for port in 8000 6001 6002 8080; do
+    ip6tables -A TRAINNERY-ADMIN6 -p tcp -m conntrack --ctorigdstport \$port -j DROP
+  done
+  for chain in INPUT DOCKER-USER; do
+    ip6tables -L \$chain -n >/dev/null 2>&1 || continue
+    ip6tables -C \$chain -j TRAINNERY-ADMIN6 2>/dev/null || ip6tables -I \$chain -j TRAINNERY-ADMIN6
+  done
+fi
 EOF
 chmod 700 /usr/local/sbin/trainnery-docker-fw
 cat > /etc/systemd/system/trainnery-docker-fw.service <<'EOF'
@@ -88,4 +102,4 @@ echo 'APT::Periodic::Update-Package-Lists "1"; APT::Periodic::Unattended-Upgrade
 
 echo
 echo "Done. Before closing this session, open a NEW one and check that 'ssh trainnery' still works."
-echo "Coolify panel: http://<server>:8000 now answers only to $ADMIN_IP."
+echo "Coolify panel: http://<server>:8000 now answers only to $ADMIN_IP (and never over IPv6)."

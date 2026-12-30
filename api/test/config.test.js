@@ -155,3 +155,14 @@ test('weekly does not fire twice on the same day', () => {
   });
   assert.equal(cadence.isDue(coach, S, { date: '2026-07-26', hhmm: '18:00', weekday: 0 }), false);
 });
+
+test('every-N-workouts does not fire again for the same workouts once the server queued a review', () => {
+  const S = sampleState();
+  const t = Date.parse('2026-07-25T12:00:00Z');
+  S.workouts = [1, 2, 3].map(i => ({ id: 'w' + i, d: '2026-07-2' + i, end: t - i * 3600000, entries: [] }));
+  const coach = coachWith({ cadence: { everyWorkouts: 3 } });   // no lastReview: nothing applied yet
+  assert.equal(cadence.isDue(coach, S, null, 0), true, 'due the first time');
+  assert.equal(cadence.isDue(coach, S, null, t), false, 'not again after the scheduled review went out');
+  S.workouts.push(...[4, 5, 6].map(i => ({ id: 'w' + i, d: '2026-07-26', end: t + i * 3600000, entries: [] })));
+  assert.equal(cadence.isDue(coach, S, null, t), true, 'due again after three new workouts');
+});
