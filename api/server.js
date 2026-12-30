@@ -277,11 +277,13 @@ function makeSession(user) {
   const exp = Date.now() + SESSION_DAYS * 86400000;
   return sign(user.id + ':' + exp + ':' + sessionVersion(user));
 }
-function readSession(req) {
-  const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map(c => {
+function readCookies(req) {
+  return Object.fromEntries((req.headers.cookie || '').split(';').map(c => {
     const i = c.indexOf('='); return i < 0 ? ['', ''] : [c.slice(0, i).trim(), c.slice(i + 1).trim()];
   }));
-  const tok = cookies.gymsid;
+}
+function readSession(req) {
+  const tok = readCookies(req).gymsid;
   if (!tok) return null;
   const payload = verifySig(tok);
   if (!payload) return null;
@@ -307,6 +309,9 @@ function sessionCookie(user) {
   return `gymsid=${makeSession(user)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly;${SECURE} SameSite=Lax`;
 }
 const clearCookie = `gymsid=; Path=/; Max-Age=0; HttpOnly;${SECURE} SameSite=Lax`;
+// Short-lived, scoped to the Google callback; Lax still travels on Google's top-level redirect back.
+const googleStateCookie = (state, maxAge = 300) => `gg_state=${state}; Path=/api/auth/google; Max-Age=${maxAge}; HttpOnly;${SECURE} SameSite=Lax`;
+const safeEqual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 /* ---------- challenge store (in-memory, 5 min TTL) ---------- */
 const challenges = new Map(); // cid -> {challenge, name?, uid?, exp}
@@ -332,7 +337,8 @@ function json(res, code, obj, extraHeaders) {
 }
 // A 302 to a page of the app (or to Google), optionally setting the session cookie on the way.
 function redirect(res, location, cookie) {
-  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(cookie ? { 'Set-Cookie': cookie } : {}) });
+  const cookies = [].concat(cookie || []);
+  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
   res.end();
 }
 function readBody(req) {
@@ -538,15 +544,22 @@ const routes = {
     const { verifier, challenge } = GG.pkce();
     const nonce = crypto.randomBytes(16).toString('base64url');
     const state = putChallenge({ google: true, link: me ? me.id : null, nonce, verifier, code: String(url.searchParams.get('code') || '').trim().toUpperCase() });
-    redirect(res, GG.authUrl({ clientId: g.id, redirectUri: ORIGIN + '/api/auth/google/callback', state, challenge, nonce }));
+    // The state is also kept in this browser: the callback only accepts it from the browser that
+    // started the flow, so a link someone else started can't sign you in or attach your Google.
+    redirect(res, GG.authUrl({ clientId: g.id, redirectUri: ORIGIN + '/api/auth/google/callback', state, challenge, nonce }), googleStateCookie(state));
   },
 
   'GET /api/auth/google/callback': async (req, res) => {
     const g = GG.googleConfig();
     const url = new URL(req.url, 'http://x');
-    const fail = why => redirect(res, '/#/login?google=' + why);
+    const mine = readCookies(req).gg_state;
+    // the state cookie has done its job either way; clear it if this browser had one
+    const go = (to, cookie) => redirect(res, to, (mine ? [googleStateCookie('', 0)] : []).concat(cookie || []));
+    const fail = why => go('/#/login?google=' + why);
     if (!g) return fail('off');
-    const c = takeChallenge(url.searchParams.get('state'));
+    const state = url.searchParams.get('state');
+    if (!state || !mine || !safeEqual(mine, state)) return fail('expired');
+    const c = takeChallenge(state);
     if (!c || !c.google) return fail('expired');
     if (url.searchParams.get('error') || !url.searchParams.get('code')) return fail('cancelled');
     let claims;
@@ -558,13 +571,15 @@ const routes = {
     if (c.link) {
       const me = userById(c.link);
       if (!me) return fail('failed');
-      if (linked && linked.id !== me.id) return redirect(res, '/#/settings?google=taken');
+      // linking is for the person still signed in on this browser, not whoever started it
+      if (readSession(req)?.id !== me.id) return go('/#/settings?google=signin');
+      if (linked && linked.id !== me.id) return go('/#/settings?google=taken');
       me.google = claims.sub; saveDb();
-      return redirect(res, '/#/settings?google=linked');
+      return go('/#/settings?google=linked');
     }
     if (linked) {
       if (linked.disabled) return fail('disabled');
-      return redirect(res, '/#/home', sessionCookie(linked));
+      return go('/#/home', sessionCookie(linked));
     }
     // a new profile: the same rules as a passkey sign-up on this instance
     let invite = null;
@@ -577,7 +592,7 @@ const routes = {
     else if (INVITE_ONLY) claimLinkCode(user, c.code);
     db.users.push(user);
     saveDb();
-    redirect(res, '/#/home', sessionCookie(user));
+    go('/#/home', sessionCookie(user));
   },
 
   'POST /api/logout': async (req, res) => json(res, 200, { ok: true }, { 'Set-Cookie': clearCookie }),
@@ -752,6 +767,9 @@ const routes = {
     if (isAdmin(u)) return json(res, 400, { error: 'cannot disable an admin' });
     u.disabled = !!body.disabled;
     if (u.disabled) {
+      // every cookie issued so far dies now, so re-enabling later doesn't revive them
+      // (including one someone else walked off with)
+      u.sv = sessionVersion(u) + 1;
       // locked out everywhere means the server stops acting for them too: no "training now",
       // no pushes to their devices, no rest timer still counting
       presence.delete(u.id);
@@ -853,7 +871,11 @@ const limits = {
 };
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  // A request-target the URL parser refuses (e.g. '//[') is a bad request, never a crash: the
+  // parse used to sit outside the try below, and its rejection took the whole process down.
+  let url;
+  try { url = new URL(req.url, 'http://x'); }
+  catch { return json(res, 400, { error: 'bad request' }, { Connection: 'close' }); }
   const key = req.method + ' ' + url.pathname;
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
@@ -870,6 +892,10 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 500, { error: 'server error' });
   }
 }).listen(PORT, () => console.log(`gym-api on :${PORT} (rpID=${RP_ID}, origin=${ORIGIN})`));
+
+// Last line of defence: a rejection nobody awaited is logged, not a reason to drop every
+// signed-in user's connection. (Node's default since v15 is to exit.)
+process.on('unhandledRejection', e => console.error('unhandled rejection:', e));
 
 // A deploy stops the container with SIGTERM: finish the writes still in flight, then exit.
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, async () => {

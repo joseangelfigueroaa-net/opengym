@@ -85,7 +85,8 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
   const photosOf = ownerId => load('photos-' + safe(ownerId) + '.json');
   const photoDir = ownerId => path.join(dataDir, 'photos', safe(ownerId));
   // a client's photos are seen by the client and by the trainer they are linked to
-  const canPhotos = (user, ownerId) => user.id === ownerId || T.isLinked(db(), user.id, ownerId);
+  // (still a trainer: a link left over from before a demotion grants nothing)
+  const canPhotos = (user, ownerId) => user.id === ownerId || (T.isTrainer(user) && T.isLinked(db(), user.id, ownerId));
 
   /** The trainer's own client by id, or a refusal already sent. */
   const ownClient = (req, res, trainer, id) => {
@@ -154,13 +155,16 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     const vf = load(visitsName(gym.id)), since = dayAgo(30);
     const names = Object.fromEntries([...v.members, ...v.trainers].map(x => [x.id, x.name]));
     const rep = RT.report(rf, day.slice(0, 7));
+    const owner = gym.ownerId === user?.id;
     return {
       ...v,
+      // open invite links are bearer secrets the owner hands out; staff never see them
+      invites: owner ? v.invites : [],
       members: v.members.map(m => ({ ...m, visits30: V.countSince(vf, m.id, since), inToday: V.visitsOf(vf, m.id).includes(day) })),
       today: { day, present: V.presentOn(vf, day).filter(id => names[id]).length },
       retention: { month: rep.month, flagged: rep.flagged, lost: rep.lost, open: rep.open.length,
         recovered: rep.recovered.map(r => ({ ...r, name: names[r.userId] || null, trainerName: names[r.trainerId] || null })) },
-      me: { owner: gym.ownerId === user?.id, perms: gym.ownerId === user?.id ? G.STAFF_PERMS : G.staffRow(db(), gym.id, user?.id)?.perms || [] }
+      me: { owner, perms: owner ? G.STAFF_PERMS : G.staffRow(db(), gym.id, user?.id)?.perms || [] }
     };
   };
 

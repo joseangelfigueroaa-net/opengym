@@ -17,9 +17,13 @@ const KEY = /^(w|r|p):[A-Za-z0-9_-]{1,64}$/;
 
 export class SocialError extends Error {}
 
-/** Who may see an owner's reactions and comments: the owner, and anyone linked to them. */
+/** Who may see an owner's reactions and comments: the owner, and anyone linked to them, as long
+ *  as the trainer side of that link is still a trainer (a demotion ends what the link granted). */
+const trainerStill = (db, id) => T.isTrainer((db.users || []).find(u => u.id === id));
 export const canSee = (db, viewerId, ownerId) =>
-  viewerId === ownerId || T.isLinked(db, ownerId, viewerId) || T.isLinked(db, viewerId, ownerId);
+  viewerId === ownerId ||
+  (T.isLinked(db, ownerId, viewerId) && trainerStill(db, ownerId)) ||
+  (T.isLinked(db, viewerId, ownerId) && trainerStill(db, viewerId));
 
 /** Checks the item key against the owner: a trainer's items are content (p:), a client's are
  *  workouts and records (w:, r:). */

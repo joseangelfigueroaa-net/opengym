@@ -40,11 +40,14 @@ fs.writeFileSync(path.join(DATA, 'db.json'), JSON.stringify({
     { id: 'c4', name: 'Client Four', created: NOW },
     { id: 'y', name: 'To Disable', created: NOW },
     // gyms: g1 will own one, gt joins its staff, gm joins as a member
+    // t5 and c5: the demoted-trainer regression (audit run 2) and nothing else
+    { id: 't5', name: 'Trainer Five', created: NOW, trainer: { plan: 'gold', since: NOW } }, { id: 'c5', name: 'Client Five', created: NOW },
     { id: 'g1', name: 'Gym Owner', created: NOW }, { id: 'gt', name: 'Gym Trainer', created: NOW }, { id: 'gm', name: 'Gym Member', created: NOW }
   ],
   creds: [], subs: [], invites: [],
   links: [{ trainerId: 't1', clientId: 'c1', created: NOW }, { trainerId: 't2', clientId: 'c2', created: NOW },
-    { trainerId: 't1', clientId: 'c3', created: NOW }, { trainerId: 't3', clientId: 'c4', created: NOW }],
+    { trainerId: 't1', clientId: 'c3', created: NOW }, { trainerId: 't3', clientId: 'c4', created: NOW },
+    { trainerId: 't5', clientId: 'c5', created: NOW }],
   trainerInvites: [{ token: 'f'.repeat(32), trainerId: 't2', created: NOW }]
 }));
 fs.writeFileSync(path.join(DATA, 'records-c1.json'), JSON.stringify({ entries: [{ id: 'rec-c1', kind: 'weight', d: NOW.slice(0, 10), v: { kg: 70 }, by: 'c1', role: 'client', at: NOW }] }));
@@ -64,7 +67,7 @@ const cookie = (uid, { exp = Date.now() + 86400000, ver = 0, secret = SECRET } =
   const payload = `${uid}:${exp}:${ver}`;
   return 'gymsid=' + payload + '.' + crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 };
-const as = Object.fromEntries(['admin', 't1', 't2', 'c1', 'c2', 'x', 't3', 'c3', 'c4', 'y', 'g1', 'gt', 'gm'].map(u => [u, cookie(u)]));
+const as = Object.fromEntries(['admin', 't1', 't2', 'c1', 'c2', 'x', 't3', 'c3', 'c4', 'y', 'g1', 'gt', 'gm', 't5', 'c5'].map(u => [u, cookie(u)]));
 
 let ipSeq = 0;
 /** A request; each gets its own visitor address unless one is given, so limits stay out of the way. */
@@ -123,6 +126,9 @@ test('auth: a disabled account is locked out, and only an admin can disable', as
   assert.equal((await post('/api/admin/user/disable', { id: 'c2', disabled: true }, { who: 'admin' })).status, 200);
   assert.equal((await get('/api/me', { who: 'c2' })).status, 401);
   assert.equal((await post('/api/admin/user/disable', { id: 'c2', disabled: false }, { who: 'admin' })).status, 200);
+  assert.equal((await get('/api/me', { who: 'c2' })).status, 401, 'the disable revoked the old session');
+  as.c2 = cookie('c2', { ver: 1 });
+  assert.equal((await get('/api/me', { who: 'c2' })).status, 200, 'signing in again works');
   assert.equal((await post('/api/admin/user/disable', { id: 'admin', disabled: true }, { who: 'admin' })).status, 400, 'admins cannot be disabled');
 });
 
@@ -616,4 +622,48 @@ test('profile photos and gym logos: signed-in only, owner-only logo, real images
   assert.ok(fs.existsSync(path.join(DATA, 'avatars', 'c2')));
   assert.equal((await post('/api/me/delete', { confirm: 'delete my account' }, { who: 'c2' })).status, 200);
   assert.ok(!fs.existsSync(path.join(DATA, 'avatars', 'c2')), 'the photo goes with the account');
+});
+
+/* ================= audit run 2 (Dec 2026) regressions ================= */
+
+test('http: a request-target the URL parser refuses is a 400, and the API stays up', async () => {
+  const net = await import('node:net');
+  const reply = await new Promise((resolve, reject) => {
+    const s = net.connect(PORT, '127.0.0.1', () => s.end('GET //[/../api/health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+    let out = ''; s.on('data', d => { out += d; }); s.on('end', () => resolve(out)); s.on('error', reject);
+  });
+  assert.match(reply, /^HTTP\/1\.1 400/);
+  assert.equal((await get('/api/health')).status, 200, 'still serving');
+});
+
+test('gym: staff never see the owner\'s open invite links', async () => {
+  // x joins the staff with the "members" and "assign" permissions only
+  const mine = (await post('/api/gym/invite', { kind: 'trainer', perms: ['members', 'assign'] }, { who: 'g1' })).json.invite.token;
+  assert.equal((await post('/api/gym/join', { token: mine }, { who: 'x' })).status, 200);
+  const token = (await post('/api/gym/invite', { kind: 'trainer', perms: ['members', 'assign', 'classes', 'content'] }, { who: 'g1' })).json.invite.token;
+  assert.ok((await get('/api/gym', { who: 'g1' })).json.invites.some(i => i.token === token), 'the owner sees it');
+  const staff = await get('/api/gym', { who: 'x' });
+  assert.equal(staff.status, 200);
+  assert.deepEqual(staff.json.invites, [], 'staff get no invites');
+  assert.ok(!staff.text.includes(token), 'nor the token anywhere in the view');
+});
+
+test('auth: disabling an account revokes its sessions, so re-enabling does not revive them', async () => {
+  const old = as.c3;
+  assert.equal((await get('/api/me', { cookie: old })).status, 200);
+  assert.equal((await post('/api/admin/user/disable', { id: 'c3', disabled: true }, { who: 'admin' })).status, 200);
+  assert.equal((await post('/api/admin/user/disable', { id: 'c3', disabled: false }, { who: 'admin' })).status, 200);
+  assert.equal((await get('/api/me', { cookie: old })).status, 401, 'the pre-disable cookie stays dead');
+  assert.equal((await get('/api/me', { cookie: cookie('c3', { ver: 1 }) })).status, 200, 'a fresh sign-in works');
+});
+
+test('photos: a demoted trainer no longer sees a client\'s photos or social items', async () => {
+  const up = await post('/api/photos', { d: TODAY, file: { type: 'image/png', data: PNG } }, { who: 'c5' });
+  assert.equal(up.status, 200);
+  assert.equal((await get('/api/photos?owner=c5', { who: 't5' })).status, 200, 'still a trainer: sees them');
+  assert.equal((await post('/api/admin/user/trainer', { id: 't5', plan: null }, { who: 'admin' })).status, 200);
+  assert.equal((await get('/api/photos?owner=c5', { who: 't5' })).status, 404, 'demoted: photos gone');
+  assert.equal((await get('/api/photos/file?owner=c5&id=' + up.json.photo.id, { who: 't5' })).status, 404, 'and the files');
+  assert.equal((await get('/api/social?owner=c5', { who: 't5' })).status, 404, 'and comments and reactions');
+  assert.equal((await post('/api/admin/user/trainer', { id: 't5', plan: 'gold' }, { who: 'admin' })).status, 200);
 });
