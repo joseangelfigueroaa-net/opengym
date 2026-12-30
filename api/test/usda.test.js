@@ -66,3 +66,14 @@ test('foods the local table knows are never sent to USDA', () => {
   assert.deepEqual(unknownFoods('2 arepas con pollo y aguacate'), []);
   assert.deepEqual(unknownFoods('quinoa con aguacate'), ['quinoa']);
 });
+
+test('one account cannot spend the whole hour: it gets its own share of USDA lookups', async () => {
+  process.env.USDA_API_KEY = 'clave-de-prueba';
+  const calls = fakeFetch(quinoa);
+  const { USER_LOOKUPS_PER_HOUR } = await import('../trainer/usda.js');
+  const t0 = Date.parse('2026-12-30T10:00:00Z');
+  for (let i = 0; i < USER_LOOKUPS_PER_HOUR + 20; i++) await lookupFood('raro-' + i, t0, 'abuser');
+  assert.equal(calls.length, USER_LOOKUPS_PER_HOUR, 'stops at its own share');
+  assert.ok(await lookupFood('quinoa-otra', t0, 'someone-else'), 'everyone else still gets estimates');
+  globalThis.fetch = realFetch;
+});

@@ -295,3 +295,62 @@ test('an unlimited pack pays for any class until it expires, and never runs down
   CL.prune(f, '2027-06-01');
   assert.ok(f.credits.m2?.some(x => x.unlimited), 'an unlimited plan without an end date is not pruned away');
 });
+
+/* ---------- audit run 2 (Dec 2026) ---------- */
+
+test('moving a slot to another day refunds and drops the sessions it no longer runs, and says who', () => {
+  const { f, tue, spin, k } = setup({ useCredits: 1 });
+  CL.addCredits(f, 'm1', { n: 3 }, NOW, TZ, 'owner');
+  CL.book(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);
+  CL.book(f, 'm2', k(tue, '2026-11-17'), NOW, TZ, { force: true });
+  CL.book(f, 'm3', k(tue, '2026-11-17'), NOW, TZ, { force: true });           // waiting
+  assert.equal(CL.creditsLeft(f, 'm1', '2026-11-16'), 2);
+  const told = [];
+  CL.saveSlot(f, { id: tue.id, typeId: spin.id, weekday: 4, time: '07:00', instructorId: 'ana' }, isStaff, '2026-11-01', { now: NOW, tz: TZ, told });
+  assert.equal(f.sessions[k(tue, '2026-11-17')], undefined, 'the Tuesday session is gone');
+  assert.equal(CL.creditsLeft(f, 'm1', '2026-11-16'), 3, 'and its credit came back');
+  assert.deepEqual(told.map(x => x.userId).sort(), ['m1', 'm2', 'm3']);
+  assert.equal(tue.dropped, undefined, 'nothing extra stored on the slot');
+});
+
+test('a changed time drops the old sessions; an edit that keeps day and time keeps them', () => {
+  const { f, tue, spin, k } = setup();
+  CL.book(f, 'm1', k(tue, '2026-11-17'), NOW, TZ);
+  const same = [];
+  CL.saveSlot(f, { id: tue.id, typeId: spin.id, weekday: 2, time: '07:00', instructorId: 'luis' }, isStaff, '2026-11-01', { now: NOW, tz: TZ, told: same });
+  assert.deepEqual(same, [], 'a new teacher changes nothing for the booking');
+  assert.ok(f.sessions[k(tue, '2026-11-17')]);
+  const moved = [];
+  CL.saveSlot(f, { id: tue.id, typeId: spin.id, weekday: 2, time: '19:00', instructorId: 'luis' }, isStaff, '2026-11-01', { now: NOW, tz: TZ, told: moved });
+  assert.deepEqual(moved.map(x => x.userId), ['m1']);
+});
+
+test('maxActive also applies to the waiting list and to moving up from it', () => {
+  const { f, mon, tue, k } = setup({ maxActive: 1 });
+  const key = k(tue, '2026-11-17');
+  CL.book(f, 'a', key, NOW, TZ); CL.book(f, 'b', key, NOW, TZ);   // Tuesday is full (2 seats)
+  CL.book(f, 'm1', key, NOW, TZ);                                // m1 waits for Tuesday
+  CL.book(f, 'm1', k(mon, '2026-11-16'), NOW, TZ);               // and takes a Monday seat: at the limit
+  assert.equal(code(() => CL.book(f, 'm2', key, NOW, TZ)), null);
+  CL.book(f, 'm2', k(mon, '2026-11-16'), NOW, TZ);
+  assert.equal(code(() => CL.book(f, 'm9', k(mon, '2026-11-16'), NOW, TZ)), null);
+  // m9 has a Monday seat, so joining Tuesday's line is over the limit
+  assert.equal(code(() => CL.book(f, 'm9', key, NOW, TZ)), 'limit');
+  const { moved } = CL.cancel(f, 'a', key, NOW, TZ);
+  assert.deepEqual(moved, [], 'm1 and m2 are at the limit: passed over, not seated');
+  assert.ok(f.sessions[key].waiting.some(w => w.userId === 'm1'), 'and they keep their place');
+});
+
+test('a disabled account is not booked by the sweep or moved up from the waiting list', () => {
+  const { f, tue, k } = setup();
+  const off = new Set(['m2']);
+  CL.setAccountCheck(id => !off.has(id));
+  try {
+    const key = k(tue, '2026-11-17');
+    CL.book(f, 'a', key, NOW, TZ); CL.book(f, 'b', key, NOW, TZ);
+    CL.book(f, 'm2', key, NOW, TZ); CL.book(f, 'm3', key, NOW, TZ);    // both wait, m2 first
+    assert.deepEqual(CL.cancel(f, 'a', key, NOW, TZ).moved, ['m3'], 'm2 is disabled: m3 moves up');
+    f.standing.push({ userId: 'm2', slotId: tue.id, at: new Date(NOW).toISOString() });
+    assert.equal(CL.autoBook(f, NOW, TZ).filter(x => x.userId === 'm2').length, 0, 'no standing booking for m2');
+  } finally { CL.setAccountCheck(null); }
+});

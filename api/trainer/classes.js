@@ -147,8 +147,9 @@ export function deleteType(file, typeId) {
 }
 
 /** Puts a class on the weekly timetable, or changes a slot when `body.id` names one.
- *  `isStaff(id)` says whether someone may teach at this gym. */
-export function saveSlot(file, body, isStaff, today) {
+ *  `isStaff(id)` says whether someone may teach at this gym. `opts` { now, tz, told: [] }: when
+ *  given, sessions the change leaves behind are dropped and refunded, and `told` gets who had them. */
+export function saveSlot(file, body, isStaff, today, opts = {}) {
   ensureShape(file);
   const type = file.types.find(x => x.id === body.typeId);
   if (!type) throw new ClassError('invalid', 'no such class');
@@ -164,13 +165,35 @@ export function saveSlot(file, body, isStaff, today) {
   if (body.id) {
     const cur = file.slots.find(x => x.id === body.id);
     if (!cur) throw new ClassError('invalid', 'no such class on the timetable');
+    const was = { ...cur };
     Object.assign(cur, v);
+    const told = dropOrphans(file, cur, was, opts);
+    if (Array.isArray(opts.told)) opts.told.push(...told);
     return cur;
   }
   if (file.slots.length >= MAX_SLOTS) throw new ClassError('limit', `the timetable holds up to ${MAX_SLOTS} classes a week`);
   const slot = { id: id('s'), ...v };
   file.slots.push(slot);
   return slot;
+}
+
+/** After a slot's day, dates or time change, sessions still to come that it no longer runs (or
+ *  now runs at another time) are dropped like a cancelled class: seats are paid back and
+ *  everyone booked or waiting is returned, to be told. Past sessions keep their attendance.
+ *  Without `now` (old callers) nothing is dropped. */
+function dropOrphans(file, slot, was, { now, tz = DEFAULT_TZ } = {}) {
+  if (now == null) return [];
+  const told = [];
+  for (const [key, s] of Object.entries(file.sessions)) {
+    if (!key.startsWith(slot.id + '@')) continue;
+    const date = key.slice(slot.id.length + 1);
+    if (startMs(date, was.time, tz) <= now) continue;
+    if (runsOn(slot, date) && slot.time === was.time) continue;
+    for (const b of s.booked) if (b.state === 'booked') refund(file, b.userId, b.paid);
+    if (!s.cancelled) told.push(...s.booked.filter(b => b.state === 'booked').map(b => ({ userId: b.userId, date })), ...s.waiting.map(w => ({ userId: w.userId, date })));
+    delete file.sessions[key];
+  }
+  return told;
 }
 
 /** Takes a slot off the timetable. Bookings for it still to come are dropped; returns who had
@@ -203,6 +226,11 @@ export function forgetInstructor(file, userId) {
   for (const s of Object.values(file.sessions)) if (s.instructorId === userId) { delete s.instructorId; changed = true; }
   return changed;
 }
+
+/** Whether an account may still be booked or moved up (the API sets this: a disabled account is
+ *  not). Classes on their own know nothing about accounts, so everyone counts by default. */
+let accountOk = () => true;
+export function setAccountCheck(fn) { accountOk = typeof fn === 'function' ? fn : () => true; }
 
 /* ---------------- sessions ---------------- */
 
@@ -343,6 +371,9 @@ function fill(file, r, now, tz = DEFAULT_TZ) {
   let i = 0;
   while (i < s.waiting.length && seated(s).length < r.cap) {
     const w = s.waiting[i];
+    // passed over, keeping their place: a disabled account, or someone already at the gym's
+    // limit of upcoming classes (unless the desk put them in line)
+    if (!accountOk(w.userId) || (!w.force && file.rules.maxActive && activeCount(file, w.userId, now, tz) >= file.rules.maxActive)) { i++; continue; }
     const st = seat(file, r, s, w.userId, now, today, { from: 'waiting' });
     if (!st.paid) { i++; continue; }
     s.waiting.splice(i, 1);
@@ -391,8 +422,10 @@ export function book(file, userId, key, now, tz = DEFAULT_TZ, { force = false, b
     st.make(place);
     return place ? { state: 'booked', spot: place } : { state: 'booked' };
   }
+  if (!force && file.rules.maxActive && activeCount(file, userId, now, tz) >= file.rules.maxActive)
+    throw new ClassError('limit', `you can hold up to ${file.rules.maxActive} upcoming classes at a time`);
   if (!force && !canPay(file, userId, cost, today)) throw broke();
-  s.waiting.push({ userId, at });
+  s.waiting.push(force ? { userId, at, force: true } : { userId, at });
   return { state: 'waiting', position: s.waiting.length };
 }
 
@@ -557,6 +590,7 @@ export function autoBook(file, now, tz = DEFAULT_TZ, only = null) {
   const today = dayIn(now, tz), out = [];
   for (const st of file.standing.slice()) {
     if (only && st.userId !== only) continue;
+    if (!accountOk(st.userId)) continue;   // kept, and back in use if the account is enabled again
     const slot = file.slots.find(x => x.id === st.slotId); if (!slot) continue;
     for (let i = 0; i <= file.rules.openDays; i++) {
       const date = addDays(today, i);

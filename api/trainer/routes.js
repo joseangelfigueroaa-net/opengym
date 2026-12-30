@@ -248,6 +248,8 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       sendPush(userId, { title: gym.name, body: (en ? `Your class is coming up: ${what}` : `Tu clase se acerca: ${what}`).slice(0, 160), tag: 'class-' + key, url: '#/classes' })?.catch?.(() => {});
     }
   };
+  // A disabled account is never booked into or moved up a class (its standing bookings wait).
+  CL.setAccountCheck(uid => { const u = userById(uid); return !!u && !u.disabled; });
   // Every sweep: standing bookings for what just opened, and reminders for what starts soon.
   const classSweep = gym => {
     const cf = load(classesName(gym.id));
@@ -437,7 +439,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const body = await readBody(req);
       const u = ownClient(req, res, trainer, String(body.id || '')); if (!u) return;
       if (body.kind === 'meal' && !T.hasFeature(trainer, 'meals')) return json(res, 403, { error: NUTRITION_PLAN });
-      if (body.kind === 'meal') await prefetchMeal(body.v?.text);
+      if (body.kind === 'meal') await prefetchMeal(body.v?.text, user.id);
       try {
         const file = recordsOf(u.id);
         const entry = R.addEntry(file, R.makeEntry(body, author(trainer, 'trainer')));
@@ -703,7 +705,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const user = signedIn(req, res); if (!user) return;
       const body = await readBody(req);
       if (body.kind === 'meal' && !T.hasFeature(trainerOf(user), 'meals')) return json(res, 403, { error: NUTRITION_PLAN });
-      if (body.kind === 'meal') await prefetchMeal(body.v?.text);
+      if (body.kind === 'meal') await prefetchMeal(body.v?.text, user.id);
       try {
         const file = recordsOf(user.id);
         const entry = R.addEntry(file, R.makeEntry(body, author(user, 'client')));
@@ -729,8 +731,10 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     'POST /api/nutrition/estimate': async (req, res) => {
       const user = signedIn(req, res); if (!user) return;
       const body = await readBody(req);
+      // the same plan gate as saving a meal: the client's trainer, or a trainer entering one, needs "meals"
+      if (!T.hasFeature(trainerOf(user), 'meals') && !(T.isTrainer(user) && T.hasFeature(user, 'meals'))) return json(res, 403, { error: NUTRITION_PLAN });
       const text = String(body.text || '').slice(0, 300);
-      await prefetchMeal(text);
+      await prefetchMeal(text, user.id);
       json(res, 200, { estimate: estimateMeal(text) });
     },
 
@@ -1241,9 +1245,15 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       const body = await readBody(req);
       const f = classesOf(o.gym), tz = CL.tzOf(o.gym);
       try {
-        CL.saveSlot(f, body, isGymStaff(o.gym), CL.dayIn(Date.now(), tz));
+        const before = JSON.parse(JSON.stringify(f)), told = [];   // to name sessions the edit drops
+        const slot = CL.saveSlot(f, body, isGymStaff(o.gym), CL.dayIn(Date.now(), tz), { now: Date.now(), tz, told });
         const moved = CL.refill(f, Date.now(), tz);
         saveClasses(o.gym, f); tellMoved(o.gym, f, moved);
+        // a changed day or time: whoever had one of the sessions it no longer runs gets their credit back and is told
+        for (const { userId, date } of told) {
+          const en = inEnglish(userId), what = sessionLabel(before, slot.id + '@' + date, o.gym, en);
+          sendPush(userId, { title: o.gym.name, body: (en ? `Cancelled (timetable changed): ${what}` : `Clase cancelada (cambio de horario): ${what}`).slice(0, 160), tag: 'class-' + slot.id + '@' + date, url: '#/classes' })?.catch?.(() => {});
+        }
         json(res, 200, classSetup(o.gym, f));
       } catch (e) { fail(res, e); }
     },

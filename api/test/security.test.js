@@ -689,3 +689,8 @@ test('gym: staff with only "assign" get names to assign, not members\' status or
   const full = (await get('/api/gym', { who: 'g1' })).json.members.find(x => x.id === 'gm2');
   assert.ok(full.status, 'the owner still sees everything');
 });
+
+test('nutrition: the live meal estimate needs the same plan as saving a meal', async () => {
+  assert.equal((await post('/api/nutrition/estimate', { text: 'arroz 200 g' }, { who: 'gm2' })).status, 403, 'a member with no trainer: no plan');
+  assert.equal((await post('/api/nutrition/estimate', { text: 'arroz 200 g' }, { who: 't3' })).status, 200, 'a trainer with meals, entering one');
+});

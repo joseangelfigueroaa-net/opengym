@@ -118,8 +118,8 @@ export function unknownFoods(text) {
 }
 
 /** Looks up the unknown foods of a meal at USDA, once each. Safe to call when USDA is off. */
-export async function prefetchMeal(text) {
-  for (const name of unknownFoods(text)) await lookupFood(name);
+export async function prefetchMeal(text, who = null) {
+  for (const name of unknownFoods(text)) await lookupFood(name, Date.now(), who);
 }
 
 /** Estimates one meal from its description. Returns null when no food in it is recognised. */
