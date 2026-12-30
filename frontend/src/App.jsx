@@ -10,6 +10,7 @@ import { useWakeLock } from './lib/wakelock.js'
 import { startFlow } from './sheets.jsx'
 import { LogoMark, BRAND } from './components/Logo.jsx'
 import TabBar from './components/TabBar.jsx'
+import NavTitle from './components/NavTitle.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Modals from './components/Modals.jsx'
 import Toast from './components/Toast.jsx'
@@ -198,6 +199,7 @@ function Shell() {
         </ErrorBoundary>
       </div>
       </div>
+      {authed && <NavTitle />}
       <TabBar onStart={startFlow} />
       <RestTimer />
       <Modals />

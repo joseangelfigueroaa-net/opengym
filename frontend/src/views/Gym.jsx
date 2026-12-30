@@ -19,7 +19,8 @@ import { Button, SearchField, Segmented, Switch } from '../components/ui.jsx'
 // Activity and a progress signal in words, never body data: weights, measurements, meals and
 // photos stay between a member and their trainer (api/trainer/gym.js, progressSignal).
 
-const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body || {}) })
+// the panel's answer counts "at the gym today" on the viewer's own day, like the GET that loaded it
+const post = (url, body) => api(url + (url.includes('?') ? '&' : '?') + 'd=' + todayISO(), { method: 'POST', body: JSON.stringify(body || {}) })
 const FILTERS = [['all', 'All'], ['unassigned', 'No trainer'], ['attention', 'Need a look']]
 const needsLook = m => m.status?.code === 'inactive' || m.status?.code === 'stalled'
   || m.status?.progress?.trend === 'off_track' || m.status?.progress?.plan === 'behind'
@@ -262,6 +263,7 @@ export default function Gym() {
   })
   const autoAssign = () => post('/api/gym/auto-assign').then(v => {
     setD(v)
+    if (filter === 'unassigned') setFilter('all')   // the list it showed has just emptied
     const { assigned, left } = v.result
     toast(left ? t('{0} assigned · {1} without room', assigned, left) : assigned === 1 ? t('1 member assigned') : t('{0} members assigned', assigned))
   }).catch(e => toast(e.message))
@@ -297,36 +299,43 @@ export default function Gym() {
     } catch (e) { toast(e.message) }
   }
   const trainerName = id => d.trainers.find(x => x.id === id)?.name
+  const showList = f => { setFilter(f); requestAnimationFrame(() => document.getElementById('gym-members')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
 
   return <div>
     <div className="hdr">
       <GymLogo id={d.gym.id} v={d.gym.logo} size={34} />
       <div style={{ flex: 1, marginLeft: 10, minWidth: 0 }}><h1 style={{ margin: 0 }} className="capitalize">{d.gym.name}</h1>
         <div className="sub">{t('{0} plan · {1} members · {2} trainers', t(GYM_PLAN[d.gym.plan] || d.gym.plan), d.members.length, d.trainers.length)}</div></div>
-      <div className="row" style={{ gap: 8 }}>
-        {(isOwner || (d.me?.perms || []).includes('classes')) && <button className="iconbtn" onClick={() => nav('/gym/classes')} aria-label={t('Classes')}><Icon name="calendar" /></button>}
-        {canPublish && <button className="iconbtn" onClick={() => nav('/trainer/content')} aria-label={t('Gym content')}><Icon name="library" /></button>}
+    </div>
+
+    {/* three numbers, the way a summary reads at a glance; the rest is one level deeper */}
+    <div className="card sumrow">
+      <div><div className="v">{d.members.length}</div><div className="l">{t('Members')}</div></div>
+      <button onClick={openReception}><div className="v">{d.today?.present || 0}</div><div className="l">{t('At the gym today')}</div></button>
+      <button onClick={openRetention}><div className="v" style={{ color: d.retention?.recovered.length ? 'var(--green-ink)' : undefined }}>{d.retention?.recovered.length || 0}</div><div className="l">{t('Recovered this month')}</div></button>
+    </div>
+
+    {(unassigned.length > 0 || attention.length > 0) && <div className="sect">
+      <span className="sect-t">{t('Needs attention')}</span>
+      <div className="sect-b">
+        {unassigned.length > 0 && <div className="lrow tap" role="button" tabIndex={0} onClick={() => showList('unassigned')}>
+          <span className="lrow-i" style={{ '--tint': 'var(--orange)' }}><Icon name="person" /></span>
+          <div className="lrow-m"><span className="lrow-t">{t('No trainer')}</span></div>
+          <span className="lrow-v">{unassigned.length}</span>
+          {canAssign && d.trainers.length > 0 && <button className="pill" onClick={e => { e.stopPropagation(); autoAssign() }}>{t('Assign')}</button>}
+        </div>}
+        {attention.length > 0 && <button className="lrow tap" onClick={() => showList('attention')}>
+          <span className="lrow-i" style={{ '--tint': 'var(--red)' }}><Icon name="flag" /></span>
+          <div className="lrow-m"><span className="lrow-t">{t('Need a look')}</span></div>
+          <span className="lrow-v">{attention.length}</span>
+          <Icon name="chevronRight" className="lrow-c" />
+        </button>}
       </div>
-    </div>
-
-    <div className="tiles" style={{ marginBottom: 12 }}>
-      <div className="tile"><div className="l">{t('Members')}</div><div className="v">{d.members.length}</div></div>
-      <div className="tile"><div className="l">{t('Trainers')}</div><div className="v">{d.trainers.length}</div></div>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('unassigned')}><div className="l">{t('No trainer')}</div><div className="v" style={{ color: unassigned.length ? 'var(--orange-ink)' : undefined }}>{unassigned.length}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={() => setFilter('attention')}><div className="l">{t('Need a look')}</div><div className="v" style={{ color: attention.length ? 'var(--orange-ink)' : undefined }}>{attention.length}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={openReception}><div className="l">{t('At the gym today')}</div><div className="v">{d.today?.present || 0}</div></button>
-      <button className="tile" style={{ textAlign: 'left' }} onClick={openRetention}><div className="l">{t('Recovered this month')}</div><div className="v" style={{ color: d.retention?.recovered.length ? 'var(--green-ink)' : undefined }}>{d.retention?.recovered.length || 0}</div></button>
-    </div>
-
-    {canAssign && unassigned.length > 0 && d.trainers.length > 0 && <div className="card row between" style={{ gap: 12, marginBottom: 12, borderColor: 'var(--acc)' }}>
-      <div className="small" style={{ minWidth: 0 }}><b>{unassigned.length === 1 ? t('1 member without a trainer') : t('{0} members without a trainer', unassigned.length)}</b>
-        <div className="dim">{t('Spread them over the trainers with the most room, matching shifts first.')}</div></div>
-      <Button variant="primary" icon="shuffle" onClick={autoAssign} style={{ width: 'auto', flexShrink: 0 }}>{t('Assign')}</Button>
     </div>}
 
     <div className="cols">
       <div>
-        <h4 className="sec" style={{ marginTop: 0 }}>{t('Members')}</h4>
+        <h4 className="sec" id="gym-members" style={{ marginTop: 0 }}>{t('Members')}</h4>
         <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={t('Search members or trainers')} aria-label={t('Search members or trainers')} />
         <div className="chips" style={{ margin: '10px 0' }}>
           {FILTERS.map(([v, label]) => <button key={v} className={'chip nocap' + (filter === v ? ' on' : '')} aria-pressed={filter === v} onClick={() => setFilter(v)}>{t(label)}</button>)}
@@ -371,29 +380,42 @@ export default function Gym() {
           </button>)}
         </div>
 
-        {isOwner && !d.trainers.some(x => x.id === user.id) && <Button icon="person" style={{ marginTop: 10 }} disabled={d.trainers.length >= d.gym.limits.trainers}
-          onClick={() => apply(post('/api/gym/staff/self'), t('You now train at {0}', d.gym.name))}>{t('Train here too')}</Button>}
-        {isOwner && <Button icon="download" onClick={exportCsv}>{t('Download the member list (Excel)')}</Button>}
-
-        {isOwner && <>
-        <h4 className="sec">{t('Invite')}</h4>
-        <div className="card">
-          <div className="row" style={{ gap: 8 }}>
-            <Button variant="primary" icon="link" onClick={() => invite('trainer')} disabled={d.trainers.length + staffInvites.length >= d.gym.limits.trainers}>{t('Invite a trainer')}</Button>
-            <Button icon="person" onClick={() => invite('member')}>{t('Invite members')}</Button>
-          </div>
-          <div className="dim small" style={{ marginTop: 8 }}>{t('Choose what they may do before you send the link.')}</div>
-          {d.invites.map(i => <div key={i.token} className="row between" style={{ padding: '9px 2px', borderTop: '1px solid var(--sep)', marginTop: 8, gap: 8 }}>
-            <div style={{ minWidth: 0 }}><div className="small" style={{ fontWeight: 600 }}>{i.kind === 'trainer' ? t('Trainer invite waiting') : t('Member link')}</div>
-              <div className="dim" style={{ fontSize: '.75rem' }}>{permText(i.kind, i.perms || [])}{i.trainerId && trainerName(i.trainerId) ? ' · ' + t('Goes to {0}', trainerName(i.trainerId)) : ''}</div>
-              <div className="dim" style={{ fontSize: '.75rem' }}>{t('Valid until {0}', fmtDate(i.expires.slice(0, 10)))}</div></div>
-            <div className="row" style={{ gap: 6 }}>
+        {isOwner && <div className="sect" style={{ marginTop: 22 }}>
+          <span className="sect-t">{t('Invite')}</span>
+          <div className="sect-b">
+            <button className="lrow tap" onClick={() => invite('trainer')} disabled={d.trainers.length + staffInvites.length >= d.gym.limits.trainers}>
+              <span className="lrow-i" style={{ '--tint': 'var(--blue)' }}><Icon name="link" /></span>
+              <div className="lrow-m"><span className="lrow-t">{t('Invite a trainer')}</span></div>
+              <Icon name="chevronRight" className="lrow-c" />
+            </button>
+            <button className="lrow tap" onClick={() => invite('member')}>
+              <span className="lrow-i" style={{ '--tint': 'var(--green)' }}><Icon name="person" /></span>
+              <div className="lrow-m"><span className="lrow-t">{t('Invite members')}</span></div>
+              <Icon name="chevronRight" className="lrow-c" />
+            </button>
+            {d.invites.map(i => <div key={i.token} className="lrow">
+              <div className="lrow-m"><span className="lrow-t">{i.kind === 'trainer' ? t('Trainer invite waiting') : t('Member link')}</span>
+                <span className="lrow-s">{permText(i.kind, i.perms || [])}{i.trainerId && trainerName(i.trainerId) ? ' · ' + t('Goes to {0}', trainerName(i.trainerId)) : ''} · {t('Valid until {0}', fmtDate(i.expires.slice(0, 10)))}</span></div>
               <button className="iconbtn" style={{ width: 44, height: 44 }} onClick={() => reshare(i)} aria-label={t('Share again')}><Icon name="link" /></button>
               <button className="iconbtn" style={{ width: 44, height: 44, color: 'var(--red-ink)' }} onClick={() => revoke(i)} aria-label={t('Cancel invite')}><Icon name="trash" /></button>
-            </div>
-          </div>)}
-        </div>
-        </>}
+            </div>)}
+          </div>
+          <span className="sect-f">{t('Choose what they may do before you send the link.')}</span>
+        </div>}
+
+        {isOwner && <div className="sect">
+          <div className="sect-b">
+            {!d.trainers.some(x => x.id === user.id) && <button className="lrow tap" disabled={d.trainers.length >= d.gym.limits.trainers}
+              onClick={() => apply(post('/api/gym/staff/self'), t('You now train at {0}', d.gym.name))}>
+              <span className="lrow-i" style={{ '--tint': 'var(--indigo)' }}><Icon name="dumbbell" /></span>
+              <div className="lrow-m"><span className="lrow-t">{t('Train here too')}</span></div>
+            </button>}
+            <button className="lrow tap" onClick={exportCsv}>
+              <span className="lrow-i" style={{ '--tint': 'var(--grey)' }}><Icon name="download" /></span>
+              <div className="lrow-m"><span className="lrow-t">{t('Download the member list (Excel)')}</span></div>
+            </button>
+          </div>
+        </div>}
       </div>
     </div>
   </div>

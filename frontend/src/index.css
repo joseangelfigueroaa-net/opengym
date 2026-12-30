@@ -218,6 +218,36 @@ body.resting #app{padding-bottom:calc(250px + var(--sab))}
 @keyframes viewfade{from{opacity:0}to{opacity:1}}
 #app.vfade{animation:viewfade var(--fast) linear}
 
+/* the compact title that takes over once the large one scrolls away (components/NavTitle.jsx) */
+#navtitle{
+  position:fixed;top:0;left:0;right:0;z-index:40;height:calc(44px + var(--sat));padding-top:var(--sat);
+  display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--bg-el) 72%,transparent);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:var(--hair) solid var(--sep-op);
+  opacity:0;pointer-events:none;transition:opacity var(--med) var(--ease);
+}
+:root[data-theme="light"] #navtitle{background:rgba(249,249,251,.78)}
+#navtitle.on{opacity:1;pointer-events:auto}
+#navtitle span{font-size:17px;font-weight:600;letter-spacing:-.012em;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-transparency: reduce){#navtitle{background:var(--bg-el);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* a grouped list whose rows all chose not to render takes its title with it */
+.sect:has(>.sect-b:empty){display:none}
+/* a small capsule action at the end of a list row (iOS "Get"-style) */
+.lrow .pill{flex:none;padding:6px 14px;border-radius:99px;font-size:15px;font-weight:600;background:var(--acc-soft);color:var(--acc-ink);
+  transition:transform var(--fast) var(--ease),opacity var(--fast)}
+.lrow .pill:active{transform:scale(.95)}
+.lrow .pill:disabled{opacity:.4}
+
+/* a summary of three numbers in one card, split by hairlines (gym panel) */
+.sumrow{display:grid;grid-template-columns:repeat(3,1fr);padding:14px 0}
+.sumrow>*{padding:0 12px;text-align:left;min-width:0;color:inherit;background:none}
+.sumrow>*+*{border-left:var(--hair) solid var(--sep)}
+.sumrow .v{font-size:28px;font-weight:600;letter-spacing:-.026em;line-height:1.1}
+.sumrow .l{font-size:13px;color:var(--label-2);margin-top:3px;line-height:1.25}
+.sumrow button:active{opacity:.6}
+.lrow:disabled{opacity:.4}
+
 /* large title, the way a nav bar does it */
 .hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:8px 0 18px}
 .hdr>div{min-width:0}
@@ -291,7 +321,7 @@ h4.sec{
 .lrow-t{font-size:17px;letter-spacing:-.012em;line-height:1.25}
 .lrow-s{font-size:13px;color:var(--label-2);line-height:1.3}
 .lrow-v{color:var(--label-2);font-size:17px;letter-spacing:-.012em;flex:none}
-.lrow-c{color:var(--label);font-size:15px;flex:none;--icon-stroke:2.4}
+.lrow-c{color:var(--label-3);font-size:15px;flex:none;--icon-stroke:2.4}
 .lrow-k{color:var(--acc-ink);font-size:17px;flex:none;--icon-stroke:2.4}
 .lrow.danger,.lrow.danger .lrow-t{color:var(--red-ink)}
 /* an (i) before a row's control: painted small and dim so the control stays the loud thing,
@@ -408,7 +438,7 @@ h4.sec{
 .item .tt{font-size:16px;font-weight:400;line-height:1.25;letter-spacing:-.009em}
 .item .ss{color:var(--label-2);font-size:13px;margin-top:2px}
 .item .grow{flex:1;min-width:0}
-.chev{color:var(--label);flex:none;font-size:15px;--icon-stroke:2.4}
+.chev{color:var(--label-3);flex:none;font-size:15px;--icon-stroke:2.4}
 .tag{
   display:inline-flex;align-items:center;gap:3px;background:var(--surface-2);
   color:var(--label-2);border-radius:6px;padding:3px 7px;font-size:12px;

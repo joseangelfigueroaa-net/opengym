@@ -28,14 +28,15 @@ export default function GymCheckIn() {
       .finally(() => setBusy(false))
   }
 
-  return <div className="card row between" style={{ gap: 12 }}>
-    <div style={{ minWidth: 0 }}>
-      <div className="small muted">{v.gym.name}</div>
-      <div style={{ fontWeight: 600 }}>{v.inToday ? t('You checked in today') : t('At the gym?')}</div>
-      <div className="dim" style={{ fontSize: '.75rem' }}>{v.visits30 === 1 ? t('1 visit in the last 30 days') : t('{0} visits in the last 30 days', v.visits30)}</div>
+  // a row of Today's "your gym" list: what to do on the left, the one action on the right
+  return <div className="lrow">
+    <span className="lrow-i" style={{ '--tint': 'var(--green)' }}><Icon name={v.inToday ? 'checkCircle' : 'house'} /></span>
+    <div className="lrow-m">
+      <span className="lrow-t">{v.inToday ? t('You checked in today') : t('At the gym?')}</span>
+      <span className="lrow-s">{v.visits30 === 1 ? t('1 visit in the last 30 days') : t('{0} visits in the last 30 days', v.visits30)}</span>
     </div>
     {v.inToday
-      ? <span className="tag ok nocap" style={{ flexShrink: 0 }}><Icon name="checkCircle" /> {t('Checked in')}</span>
-      : <button className="btn tinted" style={{ margin: 0, width: 'auto', flexShrink: 0, minHeight: 44, padding: '10px 16px' }} disabled={busy} onClick={checkIn}><Icon name="check" /> {t("I'm here")}</button>}
+      ? <Icon name="check" className="lrow-k" />
+      : <button className="pill" disabled={busy} onClick={checkIn}>{t("I'm here")}</button>}
   </div>
 }

@@ -886,7 +886,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     'POST /api/gym/invite/revoke': async (req, res) => {
       const o = asOwner(req, res); if (!o) return;
       const body = await readBody(req);
-      try { G.revokeInvite(db(), o.gym, String(body.token || '')); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
+      try { G.revokeInvite(db(), o.gym, String(body.token || '')); saveDb(); json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd')))); }
       catch (e) { fail(res, e); }
     },
 
@@ -897,21 +897,21 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
         G.assign(db(), o.gym, String(body.member || ''), String(body.trainer || ''));
         saveDb();
         notify(String(body.member), o.gym.name, `${userById(String(body.trainer))?.name || ''}`, '#/my-trainer');
-        json(res, 200, gymView(o.gym, o.user));
+        json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd'))));
       } catch (e) { fail(res, e); }
     },
 
     'POST /api/gym/unassign': async (req, res) => {
       const o = asGym(req, res, 'assign'); if (!o) return;
       const body = await readBody(req);
-      try { G.unassign(db(), o.gym, String(body.member || '')); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
+      try { G.unassign(db(), o.gym, String(body.member || '')); saveDb(); json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd')))); }
       catch (e) { fail(res, e); }
     },
 
     // Spreads every member without a trainer over the trainers with room, shift first.
     'POST /api/gym/auto-assign': async (req, res) => {
       const o = asGym(req, res, 'assign'); if (!o) return;
-      try { const r = G.autoAssign(db(), o.gym); saveDb(); json(res, 200, { ...gymView(o.gym, o.user), result: r }); }
+      try { const r = G.autoAssign(db(), o.gym); saveDb(); json(res, 200, { ...gymView(o.gym, o.user, V.visitDay(query(req, 'd'))), result: r }); }
       catch (e) { fail(res, e); }
     },
 
@@ -919,7 +919,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     'POST /api/gym/staff/self': async (req, res) => {
       const o = asOwner(req, res); if (!o) return;
       const body = await readBody(req);
-      try { G.addOwnerAsStaff(db(), o.gym, o.user, { shift: body.shift }); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
+      try { G.addOwnerAsStaff(db(), o.gym, o.user, { shift: body.shift }); saveDb(); json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd')))); }
       catch (e) { fail(res, e); }
     },
 
@@ -927,7 +927,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     'POST /api/gym/perms': async (req, res) => {
       const o = asOwner(req, res); if (!o) return;
       const body = await readBody(req);
-      try { G.setPerms(db(), o.gym, body.kind === 'trainer' ? 'trainer' : 'member', String(body.id || ''), body.perms); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
+      try { G.setPerms(db(), o.gym, body.kind === 'trainer' ? 'trainer' : 'member', String(body.id || ''), body.perms); saveDb(); json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd')))); }
       catch (e) { fail(res, e); }
     },
 
@@ -1030,14 +1030,14 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
       try { G.removeStaff(db(), o.gym, String(body.id || '')); saveDb(); }
       catch (e) { return fail(res, e); }
       const cf = classesOf(o.gym); if (CL.forgetInstructor(cf, String(body.id || ''))) saveClasses(o.gym, cf);
-      json(res, 200, gymView(o.gym, o.user));
+      json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd'))));
     },
 
     'POST /api/gym/shift': async (req, res) => {
       const body = await readBody(req);
       // a trainer's shift is the owner's call; a member's, anyone who assigns
       const o = body.kind === 'trainer' ? asOwner(req, res) : asGym(req, res, 'assign'); if (!o) return;
-      try { G.setShift(db(), o.gym, body.kind === 'trainer' ? 'trainer' : 'member', String(body.id || ''), body.shift); saveDb(); json(res, 200, gymView(o.gym, o.user)); }
+      try { G.setShift(db(), o.gym, body.kind === 'trainer' ? 'trainer' : 'member', String(body.id || ''), body.shift); saveDb(); json(res, 200, gymView(o.gym, o.user, V.visitDay(query(req, 'd')))); }
       catch (e) { fail(res, e); }
     },
 
@@ -1382,7 +1382,7 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, getDb
     // Every member as a spreadsheet: names, trainers, status in words, attendance. No body data.
     'GET /api/gym/export.csv': async (req, res) => {
       const o = asOwner(req, res); if (!o) return;
-      const v = gymView(o.gym, o.user);
+      const v = gymView(o.gym, o.user, V.visitDay(query(req, 'd')));
       const SHIFT = { morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche' };
       const STATUS = s => !s || s.code === 'new' ? 'Sin actividad aún' : s.code === 'inactive' ? `${s.days} días sin actividad` : s.code === 'stalled' ? 'Peso estancado' : 'Al día';
       const TREND = { advancing: 'Avanza hacia su meta', off_track: 'Se aleja de su meta', stalled: 'Estancado', inactive: 'Sin actividad' };

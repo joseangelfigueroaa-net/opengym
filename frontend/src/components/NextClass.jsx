@@ -16,17 +16,16 @@ export default function NextClass() {
   useEffect(() => { if (member) api('/api/classes?days=14').then(setD).catch(() => {}) }, [member])
   if (!member || !d?.sessions?.length) return null
   const next = d.sessions.find(s => s.mine && !s.started && !s.cancelled)
-  return <div className="card tappable row between" style={{ gap: 12, cursor: 'pointer' }} onClick={() => nav('/classes')}>
-    <div style={{ minWidth: 0 }}>
-      <div className="small muted">{t('Classes')}</div>
-      {next ? <>
-        <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.name} · <span style={{ textTransform: 'lowercase' }}>{dayLabel(next.date, d.today)}</span> {next.time}</div>
-        <div className="dim" style={{ fontSize: '.75rem' }}>{next.mine === 'waiting' ? t('Waiting list: number {0}', next.position) : [next.instructor?.name, next.room].filter(Boolean).join(' · ') || t('You have a seat')}</div>
-      </> : <>
-        <div style={{ fontWeight: 600 }}>{t('Book a class')}</div>
-        <div className="dim" style={{ fontSize: '.75rem' }}>{t('See the timetable of {0}', d.gym.name)}</div>
-      </>}
+  const sub = next
+    ? [dayLabel(next.date, d.today).toLowerCase() + ' ' + next.time,
+       next.mine === 'waiting' ? t('Waiting list: number {0}', next.position) : [next.instructor?.name, next.room].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')
+    : t('See the timetable of {0}', d.gym.name)
+  return <button className="lrow tap" onClick={() => nav('/classes')}>
+    <span className="lrow-i" style={{ '--tint': 'var(--indigo)' }}><Icon name="calendar" /></span>
+    <div className="lrow-m">
+      <span className="lrow-t" style={{ overflowWrap: 'anywhere' }}>{next ? next.name : t('Book a class')}</span>
+      <span className="lrow-s">{sub}</span>
     </div>
-    <Icon name="chevronRight" className="dim" />
-  </div>
+    <Icon name="chevronRight" className="lrow-c" />
+  </button>
 }

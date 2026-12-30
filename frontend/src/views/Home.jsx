@@ -4,8 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { effectiveRoutine, effectiveRoutineId, streakWeeks, lastBW, setsDoneActive } from '../lib/history.js'
 import { fmtNum, fmtDate, todayISO, isoOf, weekKey, DAYS } from '../lib/format.js'
 import { t, dateLocale } from '../lib/i18n.js'
-import { bwSheet, goalSheet, dayOverrideSheet, calendarSheet, startFlow, loadStarterPlan, bwDeltaColor } from '../sheets.jsx'
-import LineChart from '../components/LineChart.jsx'
+import { bwSheet, dayOverrideSheet, calendarSheet, startFlow, loadStarterPlan, bwDeltaColor } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button } from '../components/ui.jsx'
 import { glyphOf } from '../lib/glyphs.js'
@@ -43,7 +42,7 @@ function CoachCard({ nav }) {
   </div>
 }
 
-// Home = what to do now + a quick glance. Deep charts & history live in Stats.
+// Home = what to do now + a quick glance, in grouped lists. Charts, goals & history live in Stats.
 export default function Home() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
@@ -81,7 +80,6 @@ export default function Home() {
   const plannedPerWeek = led
     ? S.routines.filter(r => r.assigned && weekKey(r.assigned.date) === weekKey(todayISO())).length
     : Object.keys(S.week).filter(k => S.week[k]).length
-  const bwPoints = S.bodyweight.slice(-30).map(b => ({ t: b.t || new Date(b.d).getTime(), y: b.w, d: b.d }))
 
   // today's session shown right under the week strip
   const onToday = () => { if (S.active) nav('/workout'); else if (routine) startFlow(routine.id); else if (!led) dayOverrideSheet(todayISO()) }
@@ -118,24 +116,14 @@ export default function Home() {
     </div>
 
     {coachOn && <CoachCard nav={nav} />}
+    {led && trainer === null && <p className="sect-f" style={{ margin: '-4px 0 22px' }}>{t('Your workouts come from your trainer. When your trainer invites you and assigns your first workout, it will appear here.')}</p>}
 
-    <GymCheckIn />
-    <NextClass />
     <TrainerCard nav={nav} />
 
-    {/* Plan and the exercise library lost their tabs to Log and Chat; they stay one tap away */}
-    <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-      {!led && <button className="btn" style={{ margin: 0, flex: 1 }} onClick={() => nav('/plan')}><Icon name="calendar" /> {t('Weekly plan')}</button>}
-      <button className="btn" style={{ margin: 0, flex: 1 }} onClick={() => nav('/library')}><Icon name="list" /> {t('Exercises')}</button>
-      <button className="btn" style={{ margin: 0, flex: 1 }} onClick={() => nav('/knowledge')}><Icon name="lightbulb" /> {t('Learn')}</button>
-    </div>
-
-    {led && trainer === null && <div className="card">
-      <div className="row" style={{ gap: 10, marginBottom: 6 }}>
-        <span className="lrow-i"><Icon name="person" /></span>
-        <div className="big" style={{ fontSize: 22 }}>{t('Welcome!')}</div>
-      </div>
-      <div className="muted small">{t('Your workouts come from your trainer. When your trainer invites you and assigns your first workout, it will appear here.')}</div>
+    {/* the gym, the glance and the shortcuts are grouped lists, iOS-style: one object each, not a stack of cards */}
+    {user?.gym?.role === 'member' && <div className="sect">
+      <span className="sect-t">{user.gym.name || t('Your gym')}</span>
+      <div className="sect-b"><GymCheckIn /><NextClass /></div>
     </div>}
 
     {!led && !S.routines.some(r => !r.assigned) && !S.active && (
@@ -154,46 +142,50 @@ export default function Home() {
       </div>
     )}
 
-    <div className="card">
-      <div className="row between" style={{ marginBottom: 6 }}>
-        <h2 style={{ margin: 0 }}>{t('Body weight')}</h2>
-        <div className="row" style={{ gap: 8 }}>
-          <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow-ink)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>
-          <Button size="sm" icon="plus" onClick={() => bwSheet()}>{t('Log')}</Button>
-        </div>
-      </div>
-      {bw ? <>
-        <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-          <div className="big">{fmtNum(bw.w)} <span className="muted" style={{ fontSize: '1rem' }}>{S.unit}</span></div>
-          {/* only when it actually moved — an unchanged weight used to read as "− 0" */}
-          {!!delta && (
-            <span className="small row" style={{ gap: 2, fontWeight: 500, color: bwDeltaColor(delta, bw.w) }}>
-              <Icon name={delta > 0 ? 'arrowUp' : 'arrowDown'} style={{ fontSize: 12 }} />
-              {fmtNum(Math.abs(delta))}
-            </span>
-          )}
-          <span className="dim small" style={{ marginLeft: 'auto' }}>{fmtDate(bw.d, true)}</span>
-        </div>
-        {S.targetW && (
-          <div className="small row" style={{ color: 'var(--yellow-ink)', marginTop: 4, gap: 5 }}>
-            <Icon name="target" style={{ fontSize: 13 }} />
-            <span>{t('Goal')} {fmtNum(S.targetW)} {S.unit} · {Math.abs(S.targetW - bw.w) < 0.05 ? t('reached!') : t(S.targetW > bw.w ? '{0} to gain' : '{0} to lose', fmtNum(Math.abs(S.targetW - bw.w)) + ' ' + S.unit)}</span>
+    <div className="sect">
+      <span className="sect-t">{t('Summary')}</span>
+      <div className="sect-b">
+        <button className="lrow tap" onClick={() => calendarSheet()}>
+          <span className="lrow-i" style={{ '--tint': 'var(--orange)' }}><Icon name="flame" /></span>
+          <div className="lrow-m">
+            <span className="lrow-t">{t('{0}-week streak', streakWeeks(S))}</span>
+            <span className="lrow-s">{wThisWeek}{plannedPerWeek ? ' / ' + plannedPerWeek : ''} {t('this week')} · {t(S.workouts.length === 1 ? '{0} workout total' : '{0} workouts total', S.workouts.length)}</span>
           </div>
-        )}
-        <div className="chart" style={{ marginTop: 8 }}><LineChart points={bwPoints} h={130} unit={S.unit} goal={S.targetW} /></div>
-      </> : <div className="muted small">{t("No entries yet — log your weight to start the curve. It's also asked before every workout.")}</div>}
+          <Icon name="chevronRight" className="lrow-c" />
+        </button>
+        <button className="lrow tap" onClick={() => bwSheet()}>
+          <span className="lrow-i" style={{ '--tint': 'var(--purple)' }}><Icon name="scale" /></span>
+          <div className="lrow-m">
+            <span className="lrow-t">{t('Body weight')}</span>
+            <span className="lrow-s">{!bw ? t('Log your weight to start the curve')
+              : S.targetW ? `${t('Goal')} ${fmtNum(S.targetW)} ${S.unit} · ${Math.abs(S.targetW - bw.w) < 0.05 ? t('reached!') : t(S.targetW > bw.w ? '{0} to gain' : '{0} to lose', fmtNum(Math.abs(S.targetW - bw.w)) + ' ' + S.unit)}`
+              : fmtDate(bw.d, true)}</span>
+          </div>
+          {bw ? <span className="lrow-v row" style={{ gap: 4 }}>
+            {!!delta && <Icon name={delta > 0 ? 'arrowUp' : 'arrowDown'} style={{ fontSize: 12, color: bwDeltaColor(delta, bw.w) }} />}
+            {fmtNum(bw.w)} {S.unit}</span>
+            : <span className="lrow-k" style={{ fontSize: 15 }}>{t('Log')}</span>}
+        </button>
+      </div>
     </div>
 
-    <div className="card tappable" style={{ cursor: 'pointer' }} onClick={() => calendarSheet()}>
-      <div className="row between">
-        <div>
-          <div className="row" style={{ gap: 7, fontSize: 22, fontWeight: 600, letterSpacing: '-.021em' }}>
-            <Icon name="flame" style={{ color: 'var(--orange-ink)' }} />
-            {t('{0} week streak', streakWeeks(S))}
-          </div>
-          <div className="muted small" style={{ marginTop: 2 }}>{wThisWeek}{plannedPerWeek ? ' / ' + plannedPerWeek : ''} {t('this week')} · {t(S.workouts.length === 1 ? '{0} workout total' : '{0} workouts total', S.workouts.length)}</div>
-        </div>
-        <Icon name="calendar" className="chev" style={{ fontSize: 20 }} />
+    <div className="sect">
+      <div className="sect-b">
+        {!led && <button className="lrow tap" onClick={() => nav('/plan')}>
+          <span className="lrow-i" style={{ '--tint': 'var(--red)' }}><Icon name="calendar" /></span>
+          <div className="lrow-m"><span className="lrow-t">{t('Weekly plan')}</span></div>
+          <Icon name="chevronRight" className="lrow-c" />
+        </button>}
+        <button className="lrow tap" onClick={() => nav('/library')}>
+          <span className="lrow-i" style={{ '--tint': 'var(--blue)' }}><Icon name="list" /></span>
+          <div className="lrow-m"><span className="lrow-t">{t('Exercises')}</span></div>
+          <Icon name="chevronRight" className="lrow-c" />
+        </button>
+        <button className="lrow tap" onClick={() => nav('/knowledge')}>
+          <span className="lrow-i" style={{ '--tint': 'var(--teal)' }}><Icon name="lightbulb" /></span>
+          <div className="lrow-m"><span className="lrow-t">{t('Learn')}</span></div>
+          <Icon name="chevronRight" className="lrow-c" />
+        </button>
       </div>
     </div>
   </div>

@@ -20,6 +20,8 @@ import { useSocial } from '../lib/social.js'
 // steps, sleep, a meal — and the list of what's been logged, by them or by their trainer.
 // Until Apple Health / Health Connect sync arrives, this is how those numbers get in.
 
+const TINTS = ['var(--purple)', 'var(--orange)', 'var(--blue)', 'var(--green)', 'var(--indigo)', 'var(--teal)', 'var(--pink)']
+
 export default function Log() {
   const user = useStore(s => s.user)
   const S = useStore(s => s.S)
@@ -56,15 +58,19 @@ export default function Log() {
     <div className="hdr"><div style={{ flex: 1 }}><h1 style={{ margin: 0 }}>{t('Log')}</h1>
       <div className="sub">{t('Your trainer sees what you log here')}</div></div></div>
 
-    <div className="log-grid">
-      {recordKindsFor(features).map(([k, def]) => (
-        <button key={k} className="card log-btn" disabled={!user && k !== 'weight'}
-          onClick={() => recordSheet({ kind: k, onSaved: load })}>
-          <span className="iconbtn" aria-hidden="true" style={{ color: 'var(--acc-ink)' }}><Icon name={def.icon} /></span>
-          <span style={{ fontWeight: 600 }}>{t(def.label)}</span>
-          {k === 'weight' && lastW && <span className="dim" style={{ fontSize: '.75rem' }}>{fmtNum(lastW.w)} {S.unit} · {fmtDate(lastW.d)}</span>}
-        </button>
-      ))}
+    {/* one list, one row per thing to note down, like the Health app's categories */}
+    <div className="sect">
+      <div className="sect-b">
+        {recordKindsFor(features).map(([k, def], i) => (
+          <button key={k} className="lrow tap" disabled={!user && k !== 'weight'}
+            onClick={() => recordSheet({ kind: k, onSaved: load })}>
+            <span className="lrow-i" style={{ '--tint': TINTS[i % TINTS.length] }}><Icon name={def.icon} /></span>
+            <div className="lrow-m"><span className="lrow-t">{t(def.label)}</span></div>
+            {k === 'weight' && lastW && <span className="lrow-v">{fmtNum(lastW.w)} {S.unit}</span>}
+            <Icon name="plus" className="lrow-k" />
+          </button>
+        ))}
+      </div>
     </div>
     {features.includes('health') && <HealthSyncSoon />}
     {!user && <div className="empty small">{t('Create a profile to log body fat, measurements, steps, sleep and meals, and share them with a trainer.')}</div>}
